@@ -460,8 +460,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               ElevatedButton(
                                 style: ElevatedButton.styleFrom(backgroundColor: AppTheme.accentRed),
                                 onPressed: () async {
+                                  await DatabaseHelper.instance.resetDatabase();
                                   final prefs = await SharedPreferences.getInstance();
                                   await prefs.clear();
+                                  if (!mounted) return;
                                   Navigator.pop(ctx);
                                   Navigator.of(context).pushAndRemoveUntil(
                                     MaterialPageRoute(builder: (_) => const OnboardingScreen()),

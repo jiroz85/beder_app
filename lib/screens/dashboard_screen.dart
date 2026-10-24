@@ -8,6 +8,7 @@ import 'give_credit_screen.dart';
 import 'record_payment_screen.dart';
 import 'settings_screen.dart';
 import 'onboarding_screen.dart';
+import 'customer_detail_screen.dart';
 
 /// PAGE 2: Main Dashboard Screen (ዋና ዳሽቦርድ)
 /// 
@@ -459,51 +460,81 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final isCredit = tx.type == 'credit';
     final amountColor = isCredit ? AppTheme.accentRed : AppTheme.accentGreen;
     final prefix = isCredit ? '+' : '-';
+    final dateStr = tx.createdAt.toIso8601String().substring(0, 10);
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppTheme.cardBorder),
-      ),
-      child: Row(
-        children: [
-          CircleAvatar(
-            backgroundColor: isCredit ? AppTheme.accentRed.withOpacity(0.1) : AppTheme.accentGreen.withOpacity(0.1),
-            child: Icon(
-              isCredit ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded,
-              color: amountColor,
-              size: 20,
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: () async {
+        final customer = await DatabaseHelper.instance.getCustomerById(tx.customerId);
+        if (customer != null && mounted) {
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (context) => CustomerDetailScreen(customer: customer),
             ),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  tx.customerName,
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
-                ),
-                if (tx.note != null && tx.note!.isNotEmpty)
+          ).then((_) => _loadDashboardData());
+        }
+      },
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: AppTheme.cardBorder),
+        ),
+        child: Row(
+          children: [
+            CircleAvatar(
+              backgroundColor: isCredit ? AppTheme.accentRed.withOpacity(0.1) : AppTheme.accentGreen.withOpacity(0.1),
+              child: Icon(
+                isCredit ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded,
+                color: amountColor,
+                size: 20,
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                   Text(
-                    tx.note!,
-                    style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
+                    tx.customerName,
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
                   ),
-              ],
+                  Row(
+                    children: [
+                      if (tx.note != null && tx.note!.isNotEmpty) ...[
+                        Flexible(
+                          child: Text(
+                            tx.note!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        const Text('•', style: TextStyle(color: Colors.grey, fontSize: 12)),
+                        const SizedBox(width: 6),
+                      ],
+                      Text(
+                        dateStr,
+                        style: TextStyle(color: Colors.grey.shade500, fontSize: 11),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
-          ),
-          Text(
-            '$prefix${tx.amount.toStringAsFixed(2)} $currency',
-            style: TextStyle(
-              fontWeight: FontWeight.w800,
-              fontSize: 16,
-              color: amountColor,
+            Text(
+              '$prefix${tx.amount.toStringAsFixed(2)} $currency',
+              style: TextStyle(
+                fontWeight: FontWeight.w800,
+                fontSize: 16,
+                color: amountColor,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

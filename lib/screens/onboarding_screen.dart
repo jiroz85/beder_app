@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../theme/app_theme.dart';
 import 'dashboard_screen.dart';
+import 'pin_lock_screen.dart';
 
 /// PAGE 1: Shop Welcome & Quick Setup Screen (የመጀመሪያ ማስተካከያ)
 /// 
@@ -120,12 +121,23 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
     if (!mounted) return;
 
-    // Navigate directly to Page 2 (Main Dashboard)
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute(
-        builder: (context) => const DashboardScreen(),
-      ),
-    );
+    final pinEnabled = prefs.getBool('pin_enabled') ?? false;
+
+    // If PIN lock is enabled, go to PIN verification screen first
+    if (pinEnabled) {
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(
+          builder: (context) => const PinLockScreen(),
+        ),
+      );
+    } else {
+      // Navigate directly to Page 2 (Main Dashboard)
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(
+          builder: (context) => const DashboardScreen(),
+        ),
+      );
+    }
   }
 
   @override

@@ -30,6 +30,8 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
   bool _isLoading = true;
   String _language = 'en';
   String _shopName = 'Beder Debter';
+  String _telebirrAccount = '';
+  String _cbeAccount = '';
 
   @override
   void initState() {
@@ -43,6 +45,8 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
     final prefs = await SharedPreferences.getInstance();
     final lang = prefs.getString('language') ?? 'en';
     final shop = prefs.getString('shop_name') ?? 'Beder Debter';
+    final telebirr = prefs.getString('telebirr_account') ?? '';
+    final cbe = prefs.getString('cbe_account') ?? '';
 
     // Fetch fresh customer details and their transactions
     final freshCustomer = await DatabaseHelper.instance.getCustomerById(_customer.id!);
@@ -51,6 +55,8 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
     setState(() {
       _language = lang;
       _shopName = shop;
+      _telebirrAccount = telebirr;
+      _cbeAccount = cbe;
       if (freshCustomer != null) _customer = freshCustomer;
       _transactions = txns;
       _isLoading = false;
@@ -100,13 +106,22 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
 
   String _buildReminderMessage() {
     final balanceStr = _customer.currentBalance.toStringAsFixed(0);
+    String paymentInfo = '';
+    if (_telebirrAccount.isNotEmpty && _cbeAccount.isNotEmpty) {
+      paymentInfo = ' (Telebirr: $_telebirrAccount, CBE: $_cbeAccount)';
+    } else if (_telebirrAccount.isNotEmpty) {
+      paymentInfo = ' (Telebirr: $_telebirrAccount)';
+    } else if (_cbeAccount.isNotEmpty) {
+      paymentInfo = ' (CBE: $_cbeAccount)';
+    }
+
     if (_language == 'om') {
-      return 'Nagaa ${_customer.name}, Suuqi $_shopName irraa. Liqiin keessan hafe Qr $balanceStr dha. Kaffaluuf yoo mijate galatoomaa!';
+      return 'Nagaa ${_customer.name}, Suuqi $_shopName irraa. Liqiin keessan hafe Qr $balanceStr dha.$paymentInfo Kaffaluuf yoo mijate galatoomaa!';
     } else if (_language == 'am') {
-      return 'ሰላም ${_customer.name}፣ ከ$_shopName የወዳጅነት ማስታወሻ ነው። ቀሪ የብድር ሂሳብዎ $balanceStr ብር ነው። ሲመችዎት መክፈል ይችላሉ። እናመሰግናለን!';
+      return 'ሰላም ${_customer.name}፣ ከ$_shopName የወዳጅነት ማስታወሻ ነው። ቀሪ የብድር ሂሳብዎ $balanceStr ብር ነው።$paymentInfo ሲመችዎት መክፈል ይችላሉ። እናመሰግናለን!';
     }
     // English default
-    return 'Hello ${_customer.name}, friendly reminder from $_shopName. Your outstanding balance is $balanceStr ETB. Please pay when convenient. Thank you!';
+    return 'Hello ${_customer.name}, friendly reminder from $_shopName. Your outstanding balance is $balanceStr ETB.$paymentInfo Please pay when convenient. Thank you!';
   }
 
   String _t(String key) {

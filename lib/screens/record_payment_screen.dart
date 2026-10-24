@@ -67,6 +67,54 @@ class _RecordPaymentScreenState extends State<RecordPaymentScreen> {
     });
   }
 
+  void _showQuickAddCustomerDialog() {
+    final nameCtrl = TextEditingController();
+    final phoneCtrl = TextEditingController();
+
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Add New Customer', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: nameCtrl,
+              decoration: const InputDecoration(hintText: 'Customer Full Name *'),
+              textInputAction: TextInputAction.next,
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: phoneCtrl,
+              keyboardType: TextInputType.phone,
+              decoration: const InputDecoration(hintText: 'Phone Number (Optional)'),
+              textInputAction: TextInputAction.done,
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          ElevatedButton(
+            onPressed: () async {
+              final name = nameCtrl.text.trim();
+              if (name.isNotEmpty) {
+                final phone = phoneCtrl.text.trim().isEmpty ? null : phoneCtrl.text.trim();
+                final newId = await DatabaseHelper.instance.addCustomer(name: name, phone: phone);
+                Navigator.pop(ctx);
+                await _loadData();
+                final newCustomer = _customers.firstWhere((c) => c.id == newId, orElse: () => _customers.first);
+                setState(() {
+                  _selectedCustomer = newCustomer;
+                });
+              }
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+  }
+
   void _payFullBalance() {
     if (_selectedCustomer != null && _selectedCustomer!.currentBalance > 0) {
       _amountController.text = _selectedCustomer!.currentBalance.toStringAsFixed(0);
@@ -133,6 +181,7 @@ class _RecordPaymentScreenState extends State<RecordPaymentScreen> {
         'select_customer_err': 'Please select a customer first',
         'enter_valid_amount_err': 'Please enter a valid payment amount',
         'payment_saved_success': 'Payment recorded successfully',
+        'add_new_customer': '+ New Customer',
         'currency': 'ETB',
       },
       'om': {
@@ -157,6 +206,7 @@ class _RecordPaymentScreenState extends State<RecordPaymentScreen> {
         'select_customer_err': 'Mee dura maamila filadhaa',
         'enter_valid_amount_err': 'Hamma kaffaltii sirrii galchaa',
         'payment_saved_success': 'Kaffaltiin milkaa\'inaan galmaa\'eera',
+        'add_new_customer': '+ Maamila Haaraa',
         'currency': 'Qr',
       },
       'am': {
@@ -181,6 +231,7 @@ class _RecordPaymentScreenState extends State<RecordPaymentScreen> {
         'select_customer_err': 'እባክዎ መጀመሪያ ደንበኛ ይምረጡ',
         'enter_valid_amount_err': 'እባክዎ ትክክለኛ የብር መጠን ያስገቡ',
         'payment_saved_success': 'ክፍያው በተሳካ ሁኔታ ተመዝግቧል',
+        'add_new_customer': '+ አዲስ ደንበኛ',
         'currency': 'ብር',
       },
     };
@@ -220,70 +271,106 @@ class _RecordPaymentScreenState extends State<RecordPaymentScreen> {
                         _t('customer_label'),
                         style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
                       ),
-                      if (prevBalance > 0)
-                        GestureDetector(
-                          onTap: _payFullBalance,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: AppTheme.accentGreen.withOpacity(0.12),
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: Text(
-                              '⚡ ${_t('pay_full_btn')}',
-                              style: const TextStyle(
-                                color: AppTheme.accentGreen,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 12,
+                      Row(
+                        children: [
+                          if (prevBalance > 0) ...[
+                            GestureDetector(
+                              onTap: _payFullBalance,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                decoration: BoxDecoration(
+                                  color: AppTheme.accentGreen.withOpacity(0.12),
+                                  borderRadius: BorderRadius.circular(20),
+                                ),
+                                child: Text(
+                                  '⚡ ${_t('pay_full_btn')}',
+                                  style: const TextStyle(
+                                    color: AppTheme.accentGreen,
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 11,
+                                  ),
+                                ),
                               ),
+                            ),
+                            const SizedBox(width: 4),
+                          ],
+                          TextButton.icon(
+                            style: TextButton.styleFrom(
+                              foregroundColor: AppTheme.accentGreen,
+                              padding: const EdgeInsets.symmetric(horizontal: 6),
+                              visualDensity: VisualDensity.compact,
+                            ),
+                            icon: const Icon(Icons.person_add_alt_1_rounded, size: 16),
+                            label: Text(_t('add_new_customer'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 11)),
+                            onPressed: _showQuickAddCustomerDialog,
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+
+                  _customers.isEmpty
+                      ? InkWell(
+                          onTap: _showQuickAddCustomerDialog,
+                          child: Container(
+                            padding: const EdgeInsets.all(16),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: AppTheme.cardBorder),
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                const Icon(Icons.add_circle_outline, color: AppTheme.accentGreen),
+                                const SizedBox(width: 8),
+                                Text(_t('add_new_customer'), style: const TextStyle(color: AppTheme.accentGreen, fontWeight: FontWeight.bold)),
+                              ],
+                            ),
+                          ),
+                        )
+                      : Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: AppTheme.cardBorder),
+                          ),
+                          child: DropdownButtonHideUnderline(
+                            child: DropdownButton<Customer>(
+                              isExpanded: true,
+                              value: _selectedCustomer,
+                              items: _customers.map((c) {
+                                return DropdownMenuItem<Customer>(
+                                  value: c,
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      Text(
+                                        c.name,
+                                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                                      ),
+                                      Text(
+                                        '${c.currentBalance.toStringAsFixed(0)} $currency',
+                                        style: TextStyle(
+                                          color: c.currentBalance > 0 ? AppTheme.accentRed : AppTheme.accentGreen,
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 13,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              }).toList(),
+                              onChanged: (c) {
+                                setState(() {
+                                  _selectedCustomer = c;
+                                });
+                              },
                             ),
                           ),
                         ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: AppTheme.cardBorder),
-                    ),
-                    child: DropdownButtonHideUnderline(
-                      child: DropdownButton<Customer>(
-                        isExpanded: true,
-                        value: _selectedCustomer,
-                        items: _customers.map((c) {
-                          return DropdownMenuItem<Customer>(
-                            value: c,
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Text(
-                                  c.name,
-                                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
-                                ),
-                                Text(
-                                  '${c.currentBalance.toStringAsFixed(0)} $currency',
-                                  style: TextStyle(
-                                    color: c.currentBalance > 0 ? AppTheme.accentRed : AppTheme.accentGreen,
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 13,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          );
-                        }).toList(),
-                        onChanged: (c) {
-                          setState(() {
-                            _selectedCustomer = c;
-                          });
-                        },
-                      ),
-                    ),
-                  ),
                   const SizedBox(height: 20),
 
                   // 2. AMOUNT INPUT FIELD
@@ -444,6 +531,8 @@ class _RecordPaymentScreenState extends State<RecordPaymentScreen> {
           child: Text(
             label,
             textAlign: TextAlign.center,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: TextStyle(
               fontWeight: FontWeight.bold,
               fontSize: 12,

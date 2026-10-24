@@ -264,6 +264,13 @@ class DatabaseHelper {
     });
   }
 
+  /// Delete all data for fresh reset
+  Future<void> resetDatabase() async {
+    final db = await instance.database;
+    await db.delete('transactions');
+    await db.delete('customers');
+  }
+
   /// Get all transactions for a specific customer
   Future<List<TransactionRecord>> getCustomerTransactions(int customerId) async {
     final db = await instance.database;

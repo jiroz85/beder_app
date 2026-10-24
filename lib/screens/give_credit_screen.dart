@@ -77,6 +77,54 @@ class _GiveCreditScreenState extends State<GiveCreditScreen> {
     }
   }
 
+  void _showQuickAddCustomerDialog() {
+    final nameCtrl = TextEditingController();
+    final phoneCtrl = TextEditingController();
+
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Add New Customer', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: nameCtrl,
+              decoration: const InputDecoration(hintText: 'Customer Full Name *'),
+              textInputAction: TextInputAction.next,
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: phoneCtrl,
+              keyboardType: TextInputType.phone,
+              decoration: const InputDecoration(hintText: 'Phone Number (Optional)'),
+              textInputAction: TextInputAction.done,
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          ElevatedButton(
+            onPressed: () async {
+              final name = nameCtrl.text.trim();
+              if (name.isNotEmpty) {
+                final phone = phoneCtrl.text.trim().isEmpty ? null : phoneCtrl.text.trim();
+                final newId = await DatabaseHelper.instance.addCustomer(name: name, phone: phone);
+                Navigator.pop(ctx);
+                await _loadData();
+                final newCustomer = _customers.firstWhere((c) => c.id == newId, orElse: () => _customers.first);
+                setState(() {
+                  _selectedCustomer = newCustomer;
+                });
+              }
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _submitCredit() async {
     if (_selectedCustomer == null) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -137,6 +185,7 @@ class _GiveCreditScreenState extends State<GiveCreditScreen> {
         'select_customer_err': 'Please select a customer first',
         'enter_valid_amount_err': 'Please enter a valid credit amount',
         'credit_saved_success': 'Credit recorded successfully',
+        'add_new_customer': '+ New Customer',
         'currency': 'ETB',
       },
       'om': {
@@ -162,6 +211,7 @@ class _GiveCreditScreenState extends State<GiveCreditScreen> {
         'select_customer_err': 'Mee dura maamila filadhaa',
         'enter_valid_amount_err': 'Hamma liqii sirrii galchaa',
         'credit_saved_success': 'Liqiin milkaa\'inaan galmaa\'eera',
+        'add_new_customer': '+ Maamila Haaraa',
         'currency': 'Qr',
       },
       'am': {
@@ -187,6 +237,7 @@ class _GiveCreditScreenState extends State<GiveCreditScreen> {
         'select_customer_err': 'እባክዎ መጀመሪያ ደንበኛ ይምረጡ',
         'enter_valid_amount_err': 'እባክዎ ትክክለኛ የብር መጠን ያስገቡ',
         'credit_saved_success': 'ብድሩ በተሳካ ሁኔታ ተመዝግቧል',
+        'add_new_customer': '+ አዲስ ደንበኛ',
         'currency': 'ብር',
       },
     };
@@ -219,53 +270,88 @@ class _GiveCreditScreenState extends State<GiveCreditScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   // 1. CUSTOMER SELECTION CARD
-                  Text(
-                    _t('customer_label'),
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        _t('customer_label'),
+                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                      ),
+                      TextButton.icon(
+                        style: TextButton.styleFrom(
+                          foregroundColor: AppTheme.accentRed,
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          visualDensity: VisualDensity.compact,
+                        ),
+                        icon: const Icon(Icons.person_add_alt_1_rounded, size: 16),
+                        label: Text(_t('add_new_customer'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                        onPressed: _showQuickAddCustomerDialog,
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 6),
 
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: AppTheme.cardBorder),
-                    ),
-                    child: DropdownButtonHideUnderline(
-                      child: DropdownButton<Customer>(
-                        isExpanded: true,
-                        value: _selectedCustomer,
-                        items: _customers.map((c) {
-                          return DropdownMenuItem<Customer>(
-                            value: c,
+                  _customers.isEmpty
+                      ? InkWell(
+                          onTap: _showQuickAddCustomerDialog,
+                          child: Container(
+                            padding: const EdgeInsets.all(16),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: AppTheme.cardBorder),
+                            ),
                             child: Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                Text(
-                                  c.name,
-                                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
-                                ),
-                                Text(
-                                  '${c.currentBalance.toStringAsFixed(0)} $currency',
-                                  style: const TextStyle(
-                                    color: AppTheme.accentRed,
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 13,
-                                  ),
-                                ),
+                                const Icon(Icons.add_circle_outline, color: AppTheme.accentRed),
+                                const SizedBox(width: 8),
+                                Text(_t('add_new_customer'), style: const TextStyle(color: AppTheme.accentRed, fontWeight: FontWeight.bold)),
                               ],
                             ),
-                          );
-                        }).toList(),
-                        onChanged: (c) {
-                          setState(() {
-                            _selectedCustomer = c;
-                          });
-                        },
-                      ),
-                    ),
-                  ),
+                          ),
+                        )
+                      : Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: AppTheme.cardBorder),
+                          ),
+                          child: DropdownButtonHideUnderline(
+                            child: DropdownButton<Customer>(
+                              isExpanded: true,
+                              value: _selectedCustomer,
+                              items: _customers.map((c) {
+                                return DropdownMenuItem<Customer>(
+                                  value: c,
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      Text(
+                                        c.name,
+                                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                                      ),
+                                      Text(
+                                        '${c.currentBalance.toStringAsFixed(0)} $currency',
+                                        style: const TextStyle(
+                                          color: AppTheme.accentRed,
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 13,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              }).toList(),
+                              onChanged: (c) {
+                                setState(() {
+                                  _selectedCustomer = c;
+                                });
+                              },
+                            ),
+                          ),
+                        ),
                   const SizedBox(height: 20),
 
                   // 2. AMOUNT INPUT FIELD
