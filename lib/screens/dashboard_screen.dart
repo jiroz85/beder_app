@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../services/database_helper.dart';
 import '../models/transaction_record.dart';
 import '../theme/app_theme.dart';
+import 'customers_screen.dart';
 
 /// PAGE 2: Main Dashboard Screen (ዋና ዳሽቦርድ)
 /// 
@@ -246,6 +247,28 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 ),
               ),
             ),
+      bottomNavigationBar: BottomNavigationBar(
+        currentIndex: 0,
+        selectedItemColor: AppTheme.primaryNavy,
+        unselectedItemColor: Colors.grey,
+        onTap: (index) {
+          if (index == 1) {
+            Navigator.of(context).push(
+              MaterialPageRoute(builder: (context) => const CustomersScreen()),
+            ).then((_) => _loadDashboardData());
+          }
+        },
+        items: const [
+          BottomNavigationBarItem(
+            icon: Icon(Icons.dashboard_rounded),
+            label: 'Dashboard',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.people_alt_rounded),
+            label: 'Customers',
+          ),
+        ],
+      ),
     );
   }
 
@@ -282,21 +305,28 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   fontWeight: FontWeight.w500,
                 ),
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.15),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(Icons.people_alt_outlined, color: Colors.white, size: 14),
-                    const SizedBox(width: 4),
-                    Text(
-                      '$_debtorsCount ${_t('debtors_suffix')}',
-                      style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
-                    ),
-                  ],
+              GestureDetector(
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(builder: (context) => const CustomersScreen()),
+                  ).then((_) => _loadDashboardData());
+                },
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withOpacity(0.15),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.people_alt_outlined, color: Colors.white, size: 14),
+                      const SizedBox(width: 4),
+                      Text(
+                        '$_debtorsCount ${_t('debtors_suffix')}',
+                        style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ],

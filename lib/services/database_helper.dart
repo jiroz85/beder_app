@@ -158,4 +158,44 @@ class DatabaseHelper {
     final result = await db.query('customers', orderBy: 'current_balance DESC, name ASC');
     return result.map((e) => Customer.fromMap(e)).toList();
   }
+
+  /// Add a new customer (with optional initial paper debt migration)
+  Future<int> addCustomer({
+    required String name,
+    String? phone,
+    String? nickname,
+    double initialDebt = 0.0,
+  }) async {
+    final db = await instance.database;
+    final now = DateTime.now();
+
+    final customerId = await db.insert('customers', {
+      'name': name,
+      'phone': phone,
+      'nickname': nickname,
+      'current_balance': initialDebt,
+      'created_at': now.toIso8601String(),
+    });
+
+    // If migrating an existing debt from paper, record an initial credit transaction
+    if (initialDebt > 0) {
+      await db.insert('transactions', {
+        'customer_id': customerId,
+        'customer_name': name,
+        'type': 'credit',
+        'amount': initialDebt,
+        'note': 'Initial Debt / Liqii Duraanii',
+        'payment_method': 'cash',
+        'created_at': now.toIso8601String(),
+      });
+    }
+
+    return customerId;
+  }
+
+  /// Delete customer
+  Future<int> deleteCustomer(int id) async {
+    final db = await instance.database;
+    return await db.delete('customers', where: 'id = ?', whereArgs: [id]);
+  }
 }
