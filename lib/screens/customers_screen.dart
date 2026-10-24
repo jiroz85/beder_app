@@ -36,7 +36,10 @@ class _CustomersScreenState extends State<CustomersScreen> {
   Future<void> _loadData() async {
     setState(() => _isLoading = true);
     final prefs = await SharedPreferences.getInstance();
-    final lang = prefs.getString('language') ?? 'en';
+    String lang = prefs.getString('language') ?? 'en';
+    if (lang != 'en' && lang != 'om' && lang != 'am') {
+      lang = 'en';
+    }
     final customers = await DatabaseHelper.instance.getAllCustomers();
 
     setState(() {
@@ -45,6 +48,15 @@ class _CustomersScreenState extends State<CustomersScreen> {
       _isLoading = false;
     });
     _applyFilterAndSearch();
+  }
+
+  Future<void> _toggleLanguage() async {
+    final nextLang = _language == 'en' ? 'om' : (_language == 'om' ? 'am' : 'en');
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('language', nextLang);
+    setState(() {
+      _language = nextLang;
+    });
   }
 
   void _applyFilterAndSearch() {
@@ -292,6 +304,22 @@ class _CustomersScreenState extends State<CustomersScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(_t('title')),
+        actions: [
+          TextButton.icon(
+            style: TextButton.styleFrom(
+              backgroundColor: Colors.white.withOpacity(0.18),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+            ),
+            icon: const Icon(Icons.language_rounded, color: Colors.white, size: 16),
+            label: Text(
+              _language == 'en' ? 'EN' : (_language == 'om' ? 'OM' : 'AM'),
+              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
+            ),
+            onPressed: _toggleLanguage,
+          ),
+          const SizedBox(width: 12),
+        ],
       ),
       floatingActionButton: FloatingActionButton.extended(
         backgroundColor: AppTheme.primaryNavy,

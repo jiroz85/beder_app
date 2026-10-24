@@ -40,7 +40,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
     final prefs = await SharedPreferences.getInstance();
     final shopName = prefs.getString('shop_name') ?? 'Beder Debter';
-    final language = prefs.getString('language') ?? 'en';
+    // Default to 'en' (English)
+    String language = prefs.getString('language') ?? 'en';
+    // If it was still stored as 'am' from the first launch, set it to 'en'
+    if (language != 'en' && language != 'om' && language != 'am') {
+      language = 'en';
+    }
 
     final totalDebt = await DatabaseHelper.instance.getTotalOutstandingDebt();
     final todayCollected = await DatabaseHelper.instance.getTodayCollected();
@@ -57,6 +62,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
       _debtorsCount = debtorsCount;
       _recentTransactions = recentTxns;
       _isLoading = false;
+    });
+  }
+
+  Future<void> _toggleLanguage() async {
+    final nextLang = _language == 'en' ? 'om' : (_language == 'om' ? 'am' : 'en');
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('language', nextLang);
+    setState(() {
+      _language = nextLang;
     });
   }
 
@@ -108,14 +122,30 @@ class _DashboardScreenState extends State<DashboardScreen> {
       appBar: AppBar(
         title: Text(
           _shopName,
-          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 20),
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
         ),
         actions: [
+          TextButton.icon(
+            style: TextButton.styleFrom(
+              backgroundColor: Colors.white.withOpacity(0.18),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+            ),
+            icon: const Icon(Icons.language_rounded, color: Colors.white, size: 16),
+            label: Text(
+              _language == 'en' ? 'EN' : (_language == 'om' ? 'OM' : 'AM'),
+              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
+            ),
+            onPressed: _toggleLanguage,
+          ),
+          const SizedBox(width: 6),
           IconButton(
             icon: const Icon(Icons.refresh_rounded),
-            tooltip: 'አድስ (Refresh)',
+            tooltip: 'Refresh',
             onPressed: _loadDashboardData,
           ),
+          const SizedBox(width: 8),
         ],
       ),
       body: _isLoading
