@@ -161,16 +161,24 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               // Top Icon & App Branding
               Center(
                 child: Container(
-                  width: 80,
-                  height: 80,
                   decoration: BoxDecoration(
-                    color: AppTheme.primaryNavy.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(20),
+                    borderRadius: BorderRadius.circular(22),
+                    boxShadow: [
+                      BoxShadow(
+                        color: AppTheme.primaryNavy.withOpacity(0.18),
+                        blurRadius: 16,
+                        offset: const Offset(0, 6),
+                      ),
+                    ],
                   ),
-                  child: const Icon(
-                    Icons.menu_book_rounded,
-                    size: 44,
-                    color: AppTheme.primaryNavy,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(22),
+                    child: Image.asset(
+                      'assets/images/app_logo.png',
+                      width: 90,
+                      height: 90,
+                      fit: BoxFit.cover,
+                    ),
                   ),
                 ),
               ),
