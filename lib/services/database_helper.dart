@@ -31,6 +31,10 @@ class DatabaseHelper {
         await db.execute('CREATE INDEX IF NOT EXISTS idx_txn_date ON transactions(created_at);');
         await db.execute('CREATE INDEX IF NOT EXISTS idx_txn_type ON transactions(type);');
         await db.execute('CREATE INDEX IF NOT EXISTS idx_cust_bal ON customers(current_balance);');
+
+        // Completely clean out sample demo customers
+        await db.delete('transactions', where: "customer_name IN ('አበበ ከበደ', 'ወ/ሮ አልማዝ')");
+        await db.delete('customers', where: "name IN ('አበበ ከበደ', 'ወ/ሮ አልማዝ')");
       },
     );
   }
@@ -62,45 +66,6 @@ class DatabaseHelper {
         FOREIGN KEY (customer_id) REFERENCES customers (id) ON DELETE CASCADE
       )
     ''');
-
-    // Add a couple of initial sample customers so the shopkeeper sees a real ledger immediately!
-    final now = DateTime.now();
-    final customer1Id = await db.insert('customers', {
-      'name': 'አበበ ከበደ',
-      'phone': '0911223344',
-      'nickname': 'ባለታክሲው',
-      'current_balance': 350.0,
-      'created_at': now.toIso8601String(),
-    });
-
-    final customer2Id = await db.insert('customers', {
-      'name': 'ወ/ሮ አልማዝ',
-      'phone': '0922334455',
-      'nickname': 'ከአንደኛ ደረጃ ት/ቤት ጀርባ',
-      'current_balance': 180.0,
-      'created_at': now.toIso8601String(),
-    });
-
-    // Sample initial credit transactions
-    await db.insert('transactions', {
-      'customer_id': customer1Id,
-      'customer_name': 'አበበ ከበደ',
-      'type': 'credit',
-      'amount': 350.0,
-      'note': 'ዘይት እና ስኳር',
-      'payment_method': 'cash',
-      'created_at': now.toIso8601String(),
-    });
-
-    await db.insert('transactions', {
-      'customer_id': customer2Id,
-      'customer_name': 'ወ/ሮ አልማዝ',
-      'type': 'credit',
-      'amount': 180.0,
-      'note': 'ሳሙና እና ሻይ ቅጠል',
-      'payment_method': 'cash',
-      'created_at': now.toIso8601String(),
-    });
   }
 
   // --- DASHBOARD METRICS ---
