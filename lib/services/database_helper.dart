@@ -198,4 +198,69 @@ class DatabaseHelper {
     final db = await instance.database;
     return await db.delete('customers', where: 'id = ?', whereArgs: [id]);
   }
+
+  /// Record a new Credit transaction (adds to customer's balance)
+  Future<int> recordCreditTransaction({
+    required int customerId,
+    required String customerName,
+    required double amount,
+    String? note,
+  }) async {
+    final db = await instance.database;
+    final now = DateTime.now();
+
+    return await db.transaction((txn) async {
+      // 1. Insert transaction record
+      final txId = await txn.insert('transactions', {
+        'customer_id': customerId,
+        'customer_name': customerName,
+        'type': 'credit',
+        'amount': amount,
+        'note': note,
+        'payment_method': 'cash',
+        'created_at': now.toIso8601String(),
+      });
+
+      // 2. Increment customer balance
+      await txn.rawUpdate(
+        'UPDATE customers SET current_balance = current_balance + ? WHERE id = ?',
+        [amount, customerId],
+      );
+
+      return txId;
+    });
+  }
+
+  /// Record a new Payment transaction (reduces customer's balance)
+  Future<int> recordPaymentTransaction({
+    required int customerId,
+    required String customerName,
+    required double amount,
+    String? note,
+    String paymentMethod = 'cash',
+  }) async {
+    final db = await instance.database;
+    final now = DateTime.now();
+
+    return await db.transaction((txn) async {
+      // 1. Insert transaction record
+      final txId = await txn.insert('transactions', {
+        'customer_id': customerId,
+        'customer_name': customerName,
+        'type': 'payment',
+        'amount': amount,
+        'note': note,
+        'payment_method': paymentMethod,
+        'created_at': now.toIso8601String(),
+      });
+
+      // 2. Decrement customer balance
+      await txn.rawUpdate(
+        'UPDATE customers SET current_balance = current_balance - ? WHERE id = ?',
+        [amount, customerId],
+      );
+
+      return txId;
+    });
+  }
 }

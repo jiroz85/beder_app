@@ -4,6 +4,7 @@ import '../services/database_helper.dart';
 import '../models/transaction_record.dart';
 import '../theme/app_theme.dart';
 import 'customers_screen.dart';
+import 'give_credit_screen.dart';
 
 /// PAGE 2: Main Dashboard Screen (ዋና ዳሽቦርድ)
 /// 
@@ -204,9 +205,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
                               style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
                             ),
                             onPressed: () {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(content: Text('ቀጣዩ ገጽ (Page 4): ብድር መዝገቢያ እንሰራለን!')),
-                              );
+                              Navigator.of(context).push(
+                                MaterialPageRoute(builder: (context) => const GiveCreditScreen()),
+                              ).then((val) {
+                                if (val == true) {
+                                  _loadDashboardData();
+                                }
+                              });
                             },
                           ),
                         ),
