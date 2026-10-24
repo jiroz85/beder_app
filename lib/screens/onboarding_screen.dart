@@ -1,0 +1,289 @@
+import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../theme/app_theme.dart';
+import 'dashboard_screen.dart';
+
+/// PAGE 1: Shop Welcome & Quick Setup Screen (የመጀመሪያ ማስተካከያ)
+/// 
+/// Why this screen is built this way:
+/// 1. ZERO FRICTION: No email, no password, no OTP.
+/// 2. LANGUAGE FIRST: Shopkeeper picks their language in 1 tap.
+/// 3. INSTANT PERSISTENCE: Data saves locally into the phone's storage.
+class OnboardingScreen extends StatefulWidget {
+  const OnboardingScreen({super.key});
+
+  @override
+  State<OnboardingScreen> createState() => _OnboardingScreenState();
+}
+
+class _OnboardingScreenState extends State<OnboardingScreen> {
+  // 1. Text Controllers: These capture whatever the user types on the screen.
+  final TextEditingController _shopNameController = TextEditingController();
+  final TextEditingController _ownerNameController = TextEditingController();
+
+  // 2. Active Language: 'en' = English (default), 'om' = Afaan Oromo, 'am' = Amharic.
+  String _selectedLanguage = 'en';
+
+  // 3. Simple in-memory translation dictionary for Page 1
+  final Map<String, Map<String, String>> _localizedStrings = {
+    'am': {
+      'title': 'የሱቅ ደብተር',
+      'subtitle': 'የእርስዎ ፈጣን እና የግል የብድር መዝገቢያ',
+      'language_label': 'ቋንቋ ይምረጡ / Choose Language',
+      'shop_name_label': 'የሱቅዎ ስም *',
+      'shop_name_hint': 'ለምሳሌ፦ አበበ ሱቅ ወይም ቦሌ ሚኒማርኬት',
+      'shop_name_error': 'እባክዎ የሱቅዎን ስም ያስገቡ',
+      'owner_name_label': 'የባለቤቱ ስም (አስገዳጅ አይደለም)',
+      'owner_name_hint': 'ለምሳሌ፦ አበበ ከበደ',
+      'start_button': 'ጀምር (Start Using)',
+      'footer_note': '100% ነፃ • ኢንተርኔት አይፈልግም • መረጃዎ በስልክዎ ብቻ ይቀመጣል',
+    },
+    'om': {
+      'title': 'Suuqi Debter',
+      'subtitle': 'Galmee liqii suuqi keessanii kan saffisaa fi amansiisaa',
+      'language_label': 'Afaan Filadhaa',
+      'shop_name_label': 'Maqaa Suuqi *',
+      'shop_name_hint': 'Fkn: Suuqi Caalaa',
+      'shop_name_error': 'Mee maqaa suuqi keessanii galchaa',
+      'owner_name_label': 'Maqaa Abbaa Suuqi (Dirqama miti)',
+      'owner_name_hint': 'Fkn: Caalaa Tolasaa',
+      'start_button': 'Jalqabi',
+      'footer_note': '100% Bilisa • Intarneetii hin barbaadu • Bilbila keessan qofarratti taa\'a',
+    },
+    'en': {
+      'title': 'Beder Debter',
+      'subtitle': 'Your fast, private, offline shop credit ledger',
+      'language_label': 'Choose Language',
+      'shop_name_label': 'Shop Name *',
+      'shop_name_hint': 'e.g. Abebe Kiosk or Bole Minimarket',
+      'shop_name_error': 'Please enter your shop name',
+      'owner_name_label': 'Owner Name (Optional)',
+      'owner_name_hint': 'e.g. Abebe Kebede',
+      'start_button': 'Start Using',
+      'footer_note': '100% Free • Works Offline • Your data stays on your phone',
+    },
+  };
+
+  String _t(String key) {
+    return _localizedStrings[_selectedLanguage]?[key] ?? key;
+  }
+
+  // 4. Save shop setup to phone's local storage and proceed
+  Future<void> _saveAndProceed() async {
+    final shopName = _shopNameController.text.trim();
+
+    if (shopName.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(_t('shop_name_error')),
+          backgroundColor: AppTheme.accentRed,
+        ),
+      );
+      return;
+    }
+
+    final ownerName = _ownerNameController.text.trim();
+
+    // SharedPreferences writes to the phone's local storage
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('shop_name', shopName);
+    await prefs.setString('owner_name', ownerName);
+    await prefs.setString('language', _selectedLanguage);
+    await prefs.setBool('is_onboarded', true);
+
+    if (!mounted) return;
+
+    // Navigate directly to Page 2 (Main Dashboard)
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(
+        builder: (context) => const DashboardScreen(),
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    _shopNameController.dispose();
+    _ownerNameController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 20.0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const SizedBox(height: 16),
+              
+              // Top Icon & App Branding
+              Center(
+                child: Container(
+                  width: 80,
+                  height: 80,
+                  decoration: BoxDecoration(
+                    color: AppTheme.primaryNavy.withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: const Icon(
+                    Icons.menu_book_rounded,
+                    size: 44,
+                    color: AppTheme.primaryNavy,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              Text(
+                _t('title'),
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 28,
+                  fontWeight: FontWeight.w800,
+                  color: AppTheme.primaryNavy,
+                ),
+              ),
+              const SizedBox(height: 6),
+
+              Text(
+                _t('subtitle'),
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 14,
+                  color: Colors.grey.shade700,
+                ),
+              ),
+              const SizedBox(height: 32),
+
+              // Language Selector Segment
+              Text(
+                _t('language_label'),
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.black87,
+                ),
+              ),
+              const SizedBox(height: 10),
+
+              Row(
+                children: [
+                  _buildLanguageButton(code: 'en', label: 'English'),
+                  const SizedBox(width: 8),
+                  _buildLanguageButton(code: 'om', label: 'Oromoo'),
+                  const SizedBox(width: 8),
+                  _buildLanguageButton(code: 'am', label: 'አማርኛ'),
+                ],
+              ),
+              const SizedBox(height: 28),
+
+              // Shop Name Input Field
+              Text(
+                _t('shop_name_label'),
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.black87,
+                ),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _shopNameController,
+                decoration: InputDecoration(
+                  hintText: _t('shop_name_hint'),
+                  prefixIcon: const Icon(Icons.storefront_rounded, color: AppTheme.primaryBlue),
+                ),
+                textInputAction: TextInputAction.next,
+              ),
+              const SizedBox(height: 20),
+
+              // Owner Name Input Field (Optional)
+              Text(
+                _t('owner_name_label'),
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.black87,
+                ),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _ownerNameController,
+                decoration: InputDecoration(
+                  hintText: _t('owner_name_hint'),
+                  prefixIcon: const Icon(Icons.person_rounded, color: Colors.grey),
+                ),
+                textInputAction: TextInputAction.done,
+              ),
+              const SizedBox(height: 36),
+
+              // Start Using Button
+              ElevatedButton(
+                onPressed: _saveAndProceed,
+                child: Text(_t('start_button')),
+              ),
+              const SizedBox(height: 24),
+
+              // Privacy & Offline Trust Note
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(Icons.shield_outlined, size: 16, color: Colors.grey),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      _t('footer_note'),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Colors.grey.shade600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // Helper widget to build the language toggle buttons
+  Widget _buildLanguageButton({required String code, required String label}) {
+    final bool isSelected = _selectedLanguage == code;
+    return Expanded(
+      child: GestureDetector(
+        onTap: () {
+          setState(() {
+            _selectedLanguage = code;
+          });
+        },
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          decoration: BoxDecoration(
+            color: isSelected ? AppTheme.primaryNavy : Colors.white,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: isSelected ? AppTheme.primaryNavy : AppTheme.cardBorder,
+              width: 1.5,
+            ),
+          ),
+          child: Text(
+            label,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontWeight: FontWeight.bold,
+              fontSize: 14,
+              color: isSelected ? Colors.white : Colors.black87,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

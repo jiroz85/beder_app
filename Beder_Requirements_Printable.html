@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BEDER (የብድር ደብተር) - Product Requirements Specification</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Noto+Sans+Ethiopic:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --primary: #1e3a8a;
+      --primary-light: #3b82f6;
+      --secondary: #0f172a;
+      --accent-debt: #dc2626;
+      --accent-pay: #16a34a;
+      --bg: #ffffff;
+      --bg-alt: #f8fafc;
+      --border: #e2e8f0;
+      --text: #1e293b;
+      --text-muted: #64748b;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Inter', 'Noto Sans Ethiopic', -apple-system, BlinkMacSystemFont, sans-serif;
+      color: var(--text);
+      background-color: #f1f5f9;
+      line-height: 1.6;
+      padding: 24px;
+    }
+
+    .document-container {
+      max-width: 900px;
+      margin: 0 auto;
+      background: var(--bg);
+      padding: 48px 56px;
+      border-radius: 12px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+    }
+
+    .print-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+
+    .btn-print {
+      background: var(--primary);
+      color: #fff;
+      padding: 10px 20px;
+      border-radius: 6px;
+      font-weight: 600;
+      font-size: 14px;
+      cursor: pointer;
+      border: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: background 0.2s;
+    }
+
+    .btn-print:hover {
+      background: #1d4ed8;
+    }
+
+    /* Header */
+    .doc-header {
+      border-bottom: 3px solid var(--primary);
+      padding-bottom: 24px;
+      margin-bottom: 32px;
+    }
+
+    .badge-pill {
+      display: inline-block;
+      background: #e0e7ff;
+      color: var(--primary);
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin-bottom: 12px;
+    }
+
+    h1 {
+      font-size: 32px;
+      font-weight: 800;
+      color: var(--secondary);
+      line-height: 1.2;
+      margin-bottom: 8px;
+    }
+
+    .doc-subtitle {
+      font-size: 18px;
+      color: var(--text-muted);
+      margin-bottom: 16px;
+    }
+
+    .meta-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+      background: var(--bg-alt);
+      padding: 16px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      font-size: 13px;
+    }
+
+    .meta-item strong {
+      display: block;
+      color: var(--text-muted);
+      font-size: 11px;
+      text-transform: uppercase;
+      margin-bottom: 2px;
+    }
+
+    /* Sections */
+    h2 {
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--primary);
+      margin-top: 36px;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 8px;
+    }
+
+    h3 {
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--secondary);
+      margin-top: 20px;
+      margin-bottom: 8px;
+    }
+
+    p {
+      margin-bottom: 12px;
+      font-size: 14.5px;
+    }
+
+    ul, ol {
+      margin-left: 20px;
+      margin-bottom: 16px;
+      font-size: 14px;
+    }
+
+    li {
+      margin-bottom: 6px;
+    }
+
+    /* Cards & Callouts */
+    .callout {
+      background: #eff6ff;
+      border-left: 4px solid var(--primary-light);
+      padding: 14px 18px;
+      border-radius: 0 8px 8px 0;
+      margin: 16px 0;
+      font-size: 13.5px;
+    }
+
+    .callout-highlight {
+      background: #ecfdf5;
+      border-left: 4px solid var(--accent-pay);
+    }
+
+    .template-box {
+      background: #fff;
+      border: 1px dashed #cbd5e1;
+      padding: 12px 16px;
+      border-radius: 6px;
+      margin: 8px 0 16px 0;
+      font-style: italic;
+      color: #334155;
+      font-size: 13.5px;
+    }
+
+    /* Tables */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 16px 0 24px 0;
+      font-size: 13.5px;
+    }
+
+    th, td {
+      border: 1px solid var(--border);
+      padding: 10px 14px;
+      text-align: left;
+    }
+
+    th {
+      background: var(--bg-alt);
+      font-weight: 600;
+      color: var(--secondary);
+    }
+
+    /* Print Styles */
+    @media print {
+      body {
+        background: #fff;
+        padding: 0;
+      }
+      .print-actions {
+        display: none !important;
+      }
+      .document-container {
+        box-shadow: none;
+        padding: 0;
+        max-width: 100%;
+      }
+      h2 {
+        break-after: avoid;
+        margin-top: 24px;
+      }
+      table, .callout, .template-box {
+        break-inside: avoid;
+      }
+      @page {
+        margin: 1.5cm;
+        size: A4;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="document-container">
+    <div class="print-actions">
+      <button class="btn-print" onclick="window.print()">
+        <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4H7v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+        Save as PDF / Print Document
+      </button>
+    </div>
+
+    <header class="doc-header">
+      <span class="badge-pill">Software Requirements Specification (SRS)</span>
+      <h1>BEDER (የብድር ደብተር)</h1>
+      <div class="doc-subtitle">Digital Credit Ledger for Ethiopian Neighborhood Kiosks (*Suqs*)</div>
+      <div class="meta-grid">
+        <div class="meta-item">
+          <strong>Document Version</strong>
+          1.0 (MVP Release)
+        </div>
+        <div class="meta-item">
+          <strong>Target Market</strong>
+          Ethiopia (Addis Ababa & Regions)
+        </div>
+        <div class="meta-item">
+          <strong>Access Model</strong>
+          100% Free / Zero-Registration
+        </div>
+        <div class="meta-item">
+          <strong>Architecture</strong>
+          Offline-First (Flutter + SQLite)
+        </div>
+      </div>
+    </header>
+
+    <section>
+      <h2>1. Strategic Vision & Core Principles</h2>
+      <p>
+        <strong>Beder</strong> replaces the fragile, grease-stained paper <em>Ye-Beder Debter</em> (የብድር ደብተር) with a high-speed, private digital notebook for neighborhood kiosks, mini-markets, and grocery vendors.
+      </p>
+      
+      <div class="callout callout-highlight">
+        <strong>Zero-Friction Adoption Rule (Updated from User Feedback):</strong><br>
+        Shop owners in Ethiopia will <strong>never</strong> be subjected to an email/password registration wall or OTP verification to start using the app. They launch the app, input their shop name, and start recording credits within 10 seconds. All data is saved 100% locally on the device for free.
+      </div>
+
+      <ul>
+        <li><strong>Single-Player Model:</strong> The customer requires no app, no account, and no smartphone. Only the shopkeeper uses the app.</li>
+        <li><strong>100% Offline Resilience:</strong> Adding debtors, calculating balances, recording partial payments, and generating customer statements work without any internet access.</li>
+        <li><strong>Cultural Localization:</strong> Full native support for <strong>Amharic (አማርኛ)</strong>, <strong>Afaan Oromo</strong>, and <strong>English</strong>, with dual <strong>Ethiopian Calendar (ዓ.ም)</strong> conversion.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>2. Module Breakdown & Requirements</h2>
+
+      <h3>Module 1: Instant Setup & Local Shop Profile</h3>
+      <ul>
+        <li><strong>10-Second Setup:</strong> Shop Name (e.g., <em>አበበ ሱቅ</em>), Owner Name (optional), and Language choice.</li>
+        <li><strong>Payment Details Setup:</strong> Owner inputs their Telebirr phone number and CBE account number once; the app auto-inserts them into polite customer payment reminders.</li>
+        <li><strong>Optional PIN/Biometric Lock:</strong> A 4-digit security PIN or fingerprint lock to protect the shop ledger from prying eyes.</li>
+      </ul>
+
+      <h3>Module 2: Customer Ledger Management</h3>
+      <ul>
+        <li><strong>Add Customer:</strong> Name (required), Phone Number (optional), and Location/Nickname (e.g., <em>አበበ - ባለታክሲው</em>).</li>
+        <li><strong>Fidel Phonetic Normalizer (Critical Local Addition):</strong> Search matches interchangeable Ge'ez letters (ሀ/ሐ/ኀ, ሰ/ሠ, አ/ዐ, ጸ/ፀ) so misspelled names are found immediately.</li>
+        <li><strong>Customer Card:</strong> Real-time current balance (in red ETB), total credit history, total payments, and transaction timeline.</li>
+        <li><strong>Archive Feature:</strong> Inactive customers can be hidden without deleting their financial records.</li>
+      </ul>
+
+      <h3>Module 3: Fast Credit Recording (The Heart of Beder)</h3>
+      <ul>
+        <li><strong>Dual Entry Modes:</strong>
+          <ul>
+            <li><strong>Quick POS Numpad Mode:</strong> Type a lump sum (e.g., <code>50 + 70 = 120 ETB</code>) + short note (<em>ዘይት እና ስኳር</em>) in 3 seconds.</li>
+            <li><strong>Itemized Mode:</strong> Add specific products, quantities, and unit prices.</li>
+          </ul>
+        </li>
+        <li><strong>Dual Calendar Timestamps:</strong> Displays dates in both Ethiopian Calendar (e.g., <em>ጥቅምት 14, 2019</em>) and Gregorian.</li>
+        <li><strong>Optional Voice Memo:</strong> Attach a 5-second audio note for elders who prefer talking over typing.</li>
+      </ul>
+
+      <h3>Module 4: Repayments & Debt Settlement</h3>
+      <ul>
+        <li><strong>Flexible Settlement:</strong> 1-tap full settlement or arbitrary partial payments.</li>
+        <li><strong>Payment Method Tagging:</strong> Cash (ጥሬ ገንዘብ), Telebirr (በቴሌብር), CBE Birr (በሲቢኢ ብር), or Bank Transfer.</li>
+        <li><strong>Double-Tap Protection:</strong> Warns the shopkeeper if an identical payment is entered twice within 60 seconds.</li>
+      </ul>
+
+      <h3>Module 5: Polite Customer Reminders (Multi-Channel)</h3>
+      <p>Sends non-offensive, culturally respectful reminders through the phone's native channels:</p>
+      
+      <div class="template-box">
+        <strong>Amharic SMS Template:</strong><br>
+        "ሰላም [ስም]፣ ከ[የሱቅ ስም] የወዳጅነት ማስታወሻ ነው። ቀሪ የብድር ሂሳብዎ [መጠን] ብር ነው። በቴሌብር በ [ስልክ] ወይም በCBE በ [ሒሳብ ቁጥር] መክፈል ይችላሉ። እናመሰግናለን!"
+      </div>
+
+      <div class="template-box">
+        <strong>Afaan Oromo SMS Template:</strong><br>
+        "Nagaa [Maqaa], Suuqi [Maqaa Suuqi] irraa. Liqiin keessan hafe Qr [Hamma] dha. Karaa Telebirr [Lakk] ykn CBE [Lakk] kaffaluu dandeessu. Galatoomaa!"
+      </div>
+
+      <ul>
+        <li><strong>1-Tap Native SMS:</strong> Launches the phone's built-in SMS composer with pre-filled text (zero API cost).</li>
+        <li><strong>Telegram / WhatsApp Share:</strong> Free 1-tap sharing via Telegram, avoiding SMS airtime costs entirely.</li>
+      </ul>
+
+      <h3>Module 6: Daily Shop Dashboard</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>Metric Card</th>
+            <th>Color / Indicator</th>
+            <th>Description</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>ጠቅላላ የሚሰበሰብ ብድር</strong></td>
+            <td><span style="color:var(--accent-debt); font-weight:bold;">Bold Red</span></td>
+            <td>Total uncollected credit across all customers.</td>
+          </tr>
+          <tr>
+            <td><strong>ዛሬ የተሰበሰበ</strong></td>
+            <td><span style="color:var(--accent-pay); font-weight:bold;">Bold Green</span></td>
+            <td>Total cash/Telebirr collected today.</td>
+          </tr>
+          <tr>
+            <td><strong>ዛሬ የተሰጠ ብድር</strong></td>
+            <td><span style="color:#d97706; font-weight:bold;">Amber</span></td>
+            <td>New credit issued today.</td>
+          </tr>
+          <tr>
+            <td><strong>ባለዕዳ ደንበኞች</strong></td>
+            <td>Neutral Badge</td>
+            <td>Active debtor count (who currently owe money).</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h3>Module 7: Dispute Resolution & PDF Statements</h3>
+      <ul>
+        <li><strong>Non-Destructive Corrections:</strong> Erroneous entries are reversed with a correction note rather than silently deleted.</li>
+        <li><strong>Shareable PDF Account Statement:</strong> Instant printable or shareable statement to show customers their itemized history and settle disputes peacefully.</li>
+      </ul>
+
+      <h3>Module 8: Offline Data Security & Recovery</h3>
+      <ul>
+        <li><strong>Local Daily Auto-Backup:</strong> Automatically creates an encrypted JSON snapshot in the device's <code>Documents/BederBackup/</code> directory.</li>
+        <li><strong>Optional 1-Tap Google Drive Sync:</strong> Backs up ledger to the shopkeeper's personal Google account without requiring a Beder cloud account.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>3. Technical Specifications</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Component</th>
+            <th>Selected Technology</th>
+            <th>Rationale</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Framework</strong></td>
+            <td>Flutter (Dart)</td>
+            <td>Cross-platform native speed, flawless Ethiopic font rendering, low memory footprint.</td>
+          </tr>
+          <tr>
+            <td><strong>Local Database</strong></td>
+            <td>SQLite (sqflite) / Isar</td>
+            <td>Zero server costs, instant offline read/writes, ACID-compliant transactions.</td>
+          </tr>
+          <tr>
+            <td><strong>State Management</strong></td>
+            <td>Flutter Riverpod</td>
+            <td>Clean separation of business logic and reactive UI state.</td>
+          </tr>
+          <tr>
+            <td><strong>Typography</strong></td>
+            <td>Noto Sans Ethiopic / Nyala</td>
+            <td>Pixel-perfect rendering of Fidel characters and Ge'ez punctuation (፦ ፣ ፤ ።).</td>
+          </tr>
+          <tr>
+            <td><strong>Distribution</strong></td>
+            <td>Google Play Store</td>
+            <td>Target APK size &lt; 20 MB for rapid download over mobile networks.</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section>
+      <h2>4. 8-Week Solo Execution Roadmap</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Milestone</th>
+            <th>Duration</th>
+            <th>Key Deliverables</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Milestone 1</strong></td>
+            <td>Weeks 1–2</td>
+            <td>Flutter project setup, Zero-account local profile, SQLite database schema.</td>
+          </tr>
+          <tr>
+            <td><strong>Milestone 2</strong></td>
+            <td>Weeks 3–4</td>
+            <td>Customer directory, Fidel fuzzy search, Quick POS Numpad credit entry.</td>
+          </tr>
+          <tr>
+            <td><strong>Milestone 3</strong></td>
+            <td>Weeks 5–6</td>
+            <td>Repayments, SMS & Telegram reminders, Ethiopian Calendar engine, Dashboard.</td>
+          </tr>
+          <tr>
+            <td><strong>Milestone 4</strong></td>
+            <td>Weeks 7–8</td>
+            <td>PDF statement generator, local auto-backup, Play Store release package.</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <footer style="margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--border); font-size: 12px; color: var(--text-muted); display: flex; justify-content: space-between;">
+      <span>Beder Product Requirements Document v1.0</span>
+      <span>Confidential & Proprietary &copy; 2026</span>
+    </footer>
+  </div>
+
+</body>
+</html>

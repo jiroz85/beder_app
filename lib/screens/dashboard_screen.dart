@@ -1,0 +1,421 @@
+import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../services/database_helper.dart';
+import '../models/transaction_record.dart';
+import '../theme/app_theme.dart';
+
+/// PAGE 2: Main Dashboard Screen (ዋና ዳሽቦርድ)
+/// 
+/// Why this screen is built this way:
+/// 1. INSTANT CLARITY: The shopkeeper sees their total outstanding credit in 1 second.
+/// 2. DAILY CASHFLOW: Clear separation between Credit Given vs Cash Collected today.
+/// 3. ACTION-ORIENTED: Two massive buttons for [+ Give Credit] and [+ Receive Payment].
+class DashboardScreen extends StatefulWidget {
+  const DashboardScreen({super.key});
+
+  @override
+  State<DashboardScreen> createState() => _DashboardScreenState();
+}
+
+class _DashboardScreenState extends State<DashboardScreen> {
+  String _shopName = 'Beder Debter';
+  String _language = 'en';
+
+  double _totalDebt = 0.0;
+  double _todayCollected = 0.0;
+  double _todayCredit = 0.0;
+  int _debtorsCount = 0;
+  List<TransactionRecord> _recentTransactions = [];
+  bool _isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadDashboardData();
+  }
+
+  Future<void> _loadDashboardData() async {
+    setState(() => _isLoading = true);
+
+    final prefs = await SharedPreferences.getInstance();
+    final shopName = prefs.getString('shop_name') ?? 'Beder Debter';
+    final language = prefs.getString('language') ?? 'en';
+
+    final totalDebt = await DatabaseHelper.instance.getTotalOutstandingDebt();
+    final todayCollected = await DatabaseHelper.instance.getTodayCollected();
+    final todayCredit = await DatabaseHelper.instance.getTodayCreditGiven();
+    final debtorsCount = await DatabaseHelper.instance.getActiveDebtorsCount();
+    final recentTxns = await DatabaseHelper.instance.getRecentTransactions(limit: 6);
+
+    setState(() {
+      _shopName = shopName;
+      _language = language;
+      _totalDebt = totalDebt;
+      _todayCollected = todayCollected;
+      _todayCredit = todayCredit;
+      _debtorsCount = debtorsCount;
+      _recentTransactions = recentTxns;
+      _isLoading = false;
+    });
+  }
+
+  // Localized texts
+  String _t(String key) {
+    final Map<String, Map<String, String>> dict = {
+      'am': {
+        'total_debt_title': 'የሚሰበሰብ ጠቅላላ ብድር',
+        'debtors_suffix': 'ባለዕዳ ደንበኞች',
+        'today_collected': 'ዛሬ የተሰበሰበ',
+        'today_credit': 'ዛሬ የተሰጠ',
+        'give_credit_btn': '+ ብድር ስጥ',
+        'receive_pay_btn': '+ ክፍያ ተቀበል',
+        'recent_title': 'የቅርብ ጊዜ እንቅስቃሴዎች',
+        'no_transactions': 'እስካሁን የተመዘገበ እንቅስቃሴ የለም',
+        'currency': 'ብር',
+      },
+      'om': {
+        'total_debt_title': 'Liqii Walii-galaa Kan Hafe',
+        'debtors_suffix': 'Maamiltoota liqaa qaban',
+        'today_collected': 'Har\'a kan kaffalame',
+        'today_credit': 'Har\'a kan liqeeffame',
+        'give_credit_btn': '+ Liqii kenni',
+        'receive_pay_btn': '+ Kaffaltii fuudhi',
+        'recent_title': 'Sochii dhihoo',
+        'no_transactions': 'Sochiin galmaa\'e hin jiru',
+        'currency': 'Qr',
+      },
+      'en': {
+        'total_debt_title': 'Total Outstanding Credit',
+        'debtors_suffix': 'Debtors Owing',
+        'today_collected': 'Collected Today',
+        'today_credit': 'Given Today',
+        'give_credit_btn': '+ Give Credit',
+        'receive_pay_btn': '+ Receive Pay',
+        'recent_title': 'Recent Transactions',
+        'no_transactions': 'No transactions recorded yet',
+        'currency': 'ETB',
+      },
+    };
+    return dict[_language]?[key] ?? key;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final currency = _t('currency');
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(
+          _shopName,
+          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 20),
+        ),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.refresh_rounded),
+            tooltip: 'አድስ (Refresh)',
+            onPressed: _loadDashboardData,
+          ),
+        ],
+      ),
+      body: _isLoading
+          ? const Center(child: CircularProgressIndicator())
+          : RefreshIndicator(
+              onRefresh: _loadDashboardData,
+              child: SingleChildScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.symmetric(horizontal: 18.0, vertical: 16.0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // HERO CARD: Total Outstanding Debt
+                    _buildHeroDebtCard(currency),
+                    const SizedBox(height: 16),
+
+                    // 2 SUMMARY METRICS: Collected Today & Credit Given Today
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _buildMetricMiniCard(
+                            title: _t('today_collected'),
+                            amount: '$_todayCollected $currency',
+                            color: AppTheme.accentGreen,
+                            icon: Icons.arrow_downward_rounded,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: _buildMetricMiniCard(
+                            title: _t('today_credit'),
+                            amount: '$_todayCredit $currency',
+                            color: const Color(0xFFD97706), // Amber
+                            icon: Icons.arrow_upward_rounded,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 20),
+
+                    // TWO PRIMARY ACTION BUTTONS
+                    Row(
+                      children: [
+                        Expanded(
+                          child: ElevatedButton.icon(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppTheme.accentRed,
+                              padding: const EdgeInsets.symmetric(vertical: 14),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                            icon: const Icon(Icons.remove_circle_outline, color: Colors.white),
+                            label: Text(
+                              _t('give_credit_btn'),
+                              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
+                            ),
+                            onPressed: () {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(content: Text('ቀጣዩ ገጽ (Page 4): ብድር መዝገቢያ እንሰራለን!')),
+                              );
+                            },
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: ElevatedButton.icon(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppTheme.accentGreen,
+                              padding: const EdgeInsets.symmetric(vertical: 14),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                            icon: const Icon(Icons.add_circle_outline, color: Colors.white),
+                            label: Text(
+                              _t('receive_pay_btn'),
+                              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
+                            ),
+                            onPressed: () {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(content: Text('ቀጣዩ ገጽ (Page 5): ክፍያ መቀበያ እንሰራለን!')),
+                              );
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 28),
+
+                    // RECENT TRANSACTIONS HEADER
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          _t('recent_title'),
+                          style: const TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.bold,
+                            color: AppTheme.primaryNavy,
+                          ),
+                        ),
+                        const Icon(Icons.history_rounded, color: Colors.grey, size: 20),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+
+                    // RECENT TRANSACTIONS LIST
+                    if (_recentTransactions.isEmpty)
+                      Container(
+                        padding: const EdgeInsets.all(24),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: AppTheme.cardBorder),
+                        ),
+                        child: Center(
+                          child: Text(
+                            _t('no_transactions'),
+                            style: TextStyle(color: Colors.grey.shade600),
+                          ),
+                        ),
+                      )
+                    else
+                      ..._recentTransactions.map((tx) => _buildTransactionCard(tx, currency)),
+
+                    const SizedBox(height: 24),
+                  ],
+                ),
+              ),
+            ),
+    );
+  }
+
+  // WIDGET: Hero Total Debt Card
+  Widget _buildHeroDebtCard(String currency) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 22),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [AppTheme.primaryNavy, Color(0xFF1E293B)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: AppTheme.primaryNavy.withOpacity(0.25),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                _t('total_debt_title'),
+                style: const TextStyle(
+                  color: Colors.white70,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: Colors.white.withOpacity(0.15),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.people_alt_outlined, color: Colors.white, size: 14),
+                    const SizedBox(width: 4),
+                    Text(
+                      '$_debtorsCount ${_t('debtors_suffix')}',
+                      style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Text(
+            '${_totalDebt.toStringAsFixed(2)} $currency',
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 34,
+              fontWeight: FontWeight.w900,
+              letterSpacing: -0.5,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // WIDGET: Daily Mini Metric Card
+  Widget _buildMetricMiniCard({
+    required String title,
+    required String amount,
+    required Color color,
+    required IconData icon,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppTheme.cardBorder),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, color: color, size: 16),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.grey.shade700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            amount,
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+              color: color,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // WIDGET: Transaction Item Card
+  Widget _buildTransactionCard(TransactionRecord tx, String currency) {
+    final isCredit = tx.type == 'credit';
+    final amountColor = isCredit ? AppTheme.accentRed : AppTheme.accentGreen;
+    final prefix = isCredit ? '+' : '-';
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppTheme.cardBorder),
+      ),
+      child: Row(
+        children: [
+          CircleAvatar(
+            backgroundColor: isCredit ? AppTheme.accentRed.withOpacity(0.1) : AppTheme.accentGreen.withOpacity(0.1),
+            child: Icon(
+              isCredit ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded,
+              color: amountColor,
+              size: 20,
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  tx.customerName,
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                ),
+                if (tx.note != null && tx.note!.isNotEmpty)
+                  Text(
+                    tx.note!,
+                    style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
+                  ),
+              ],
+            ),
+          ),
+          Text(
+            '$prefix${tx.amount.toStringAsFixed(2)} $currency',
+            style: TextStyle(
+              fontWeight: FontWeight.w800,
+              fontSize: 16,
+              color: amountColor,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
