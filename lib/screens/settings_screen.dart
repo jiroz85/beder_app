@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:path_provider/path_provider.dart';
+import '../models/customer.dart';
+import '../models/transaction_record.dart';
 import '../services/database_helper.dart';
 import '../theme/app_theme.dart';
 import 'onboarding_screen.dart';
