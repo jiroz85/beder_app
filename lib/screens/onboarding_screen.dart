@@ -24,6 +24,30 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   // 2. Active Language: 'en' = English (default), 'om' = Afaan Oromo, 'am' = Amharic.
   String _selectedLanguage = 'en';
 
+  bool _hasExistingShop = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadExistingShopProfile();
+  }
+
+  Future<void> _loadExistingShopProfile() async {
+    final prefs = await SharedPreferences.getInstance();
+    final shopName = prefs.getString('shop_name');
+    final ownerName = prefs.getString('owner_name') ?? '';
+    final lang = prefs.getString('language') ?? 'en';
+
+    if (shopName != null && shopName.isNotEmpty) {
+      setState(() {
+        _shopNameController.text = shopName;
+        _ownerNameController.text = ownerName;
+        _selectedLanguage = (lang == 'om' || lang == 'am') ? lang : 'en';
+        _hasExistingShop = true;
+      });
+    }
+  }
+
   // 3. Simple in-memory translation dictionary for Page 1
   final Map<String, Map<String, String>> _localizedStrings = {
     'am': {
@@ -36,6 +60,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       'owner_name_label': 'የባለቤቱ ስም (አስገዳጅ አይደለም)',
       'owner_name_hint': 'ለምሳሌ፦ አበበ ከበደ',
       'start_button': 'ጀምር (Start Using)',
+      'open_shop_btn': 'ወደ ሱቅ ደብተር ግባ (Open Ledger)',
       'footer_note': '100% ነፃ • ኢንተርኔት አይፈልግም • መረጃዎ በስልክዎ ብቻ ይቀመጣል',
     },
     'om': {
@@ -48,6 +73,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       'owner_name_label': 'Maqaa Abbaa Suuqi (Dirqama miti)',
       'owner_name_hint': 'Fkn: Caalaa Tolasaa',
       'start_button': 'Jalqabi',
+      'open_shop_btn': 'Gara Debter Suuqi Seeni',
       'footer_note': '100% Bilisa • Intarneetii hin barbaadu • Bilbila keessan qofarratti taa\'a',
     },
     'en': {
@@ -60,6 +86,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       'owner_name_label': 'Owner Name (Optional)',
       'owner_name_hint': 'e.g. Abebe Kebede',
       'start_button': 'Start Using',
+      'open_shop_btn': 'Open Shop Ledger',
       'footer_note': '100% Free • Works Offline • Your data stays on your phone',
     },
   };
@@ -220,10 +247,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               ),
               const SizedBox(height: 36),
 
-              // Start Using Button
+              // Start Using / Open Ledger Button
               ElevatedButton(
                 onPressed: _saveAndProceed,
-                child: Text(_t('start_button')),
+                child: Text(_hasExistingShop ? _t('open_shop_btn') : _t('start_button')),
               ),
               const SizedBox(height: 24),
 

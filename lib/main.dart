@@ -29,11 +29,11 @@ class BederApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'የሱቅ ደብተር (Beder)',
+      title: 'Beder Debter',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
-      // If already onboarded, goes straight to Page 2 (Dashboard); otherwise opens Page 1
-      home: isOnboarded ? const DashboardScreen() : const OnboardingScreen(),
+      // Always opens Page 1 (Shop Profile & Language) first as requested
+      home: const OnboardingScreen(),
     );
   }
 }
