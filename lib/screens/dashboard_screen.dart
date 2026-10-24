@@ -6,6 +6,7 @@ import '../theme/app_theme.dart';
 import 'customers_screen.dart';
 import 'give_credit_screen.dart';
 import 'record_payment_screen.dart';
+import 'settings_screen.dart';
 
 /// PAGE 2: Main Dashboard Screen (ዋና ዳሽቦርድ)
 /// 
@@ -296,6 +297,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
             Navigator.of(context).push(
               MaterialPageRoute(builder: (context) => const CustomersScreen()),
             ).then((_) => _loadDashboardData());
+          } else if (index == 2) {
+            Navigator.of(context).push(
+              MaterialPageRoute(builder: (context) => const SettingsScreen()),
+            ).then((_) => _loadDashboardData());
           }
         },
         items: const [
@@ -306,6 +311,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
           BottomNavigationBarItem(
             icon: Icon(Icons.people_alt_rounded),
             label: 'Customers',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.settings_rounded),
+            label: 'Settings',
           ),
         ],
       ),
