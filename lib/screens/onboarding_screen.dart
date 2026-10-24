@@ -21,6 +21,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   // 1. Text Controllers: These capture whatever the user types on the screen.
   final TextEditingController _shopNameController = TextEditingController();
   final TextEditingController _ownerNameController = TextEditingController();
+  final TextEditingController _ownerPhoneController = TextEditingController();
 
   // 2. Active Language: 'en' = English (default), 'om' = Afaan Oromo, 'am' = Amharic.
   String _selectedLanguage = 'en';
@@ -37,12 +38,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final prefs = await SharedPreferences.getInstance();
     final shopName = prefs.getString('shop_name');
     final ownerName = prefs.getString('owner_name') ?? '';
+    final ownerPhone = prefs.getString('owner_phone') ?? '';
     final lang = prefs.getString('language') ?? 'en';
 
     if (shopName != null && shopName.isNotEmpty) {
       setState(() {
         _shopNameController.text = shopName;
         _ownerNameController.text = ownerName;
+        _ownerPhoneController.text = ownerPhone;
         _selectedLanguage = (lang == 'om' || lang == 'am') ? lang : 'en';
         _hasExistingShop = true;
       });
@@ -60,6 +63,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       'shop_name_error': 'እባክዎ የሱቅዎን ስም ያስገቡ',
       'owner_name_label': 'የባለቤቱ ስም (አስገዳጅ አይደለም)',
       'owner_name_hint': 'ለምሳሌ፦ አበበ ከበደ',
+      'owner_phone_label': 'የባለቤቱ ስልክ ቁጥር (አስገዳጅ አይደለም)',
+      'owner_phone_hint': 'ለምሳሌ፦ 0911234567 ወይም 0712345678',
       'start_button': 'ጀምር (Start Using)',
       'open_shop_btn': 'ወደ ሱቅ ደብተር ግባ (Open Ledger)',
       'footer_note': '100% ነፃ • ኢንተርኔት አይፈልግም • መረጃዎ በስልክዎ ብቻ ይቀመጣል',
@@ -73,6 +78,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       'shop_name_error': 'Mee maqaa suuqi keessanii galchaa',
       'owner_name_label': 'Maqaa Abbaa Suuqi (Dirqama miti)',
       'owner_name_hint': 'Fkn: Caalaa Tolasaa',
+      'owner_phone_label': 'Lakkoofsa Bilbila Abbaa Suuqi (Dirqama miti)',
+      'owner_phone_hint': 'Fkn: 0911234567 ykn 0712345678',
       'start_button': 'Jalqabi',
       'open_shop_btn': 'Gara Debter Suuqi Seeni',
       'footer_note': '100% Bilisa • Intarneetii hin barbaadu • Bilbila keessan qofarratti taa\'a',
@@ -86,6 +93,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       'shop_name_error': 'Please enter your shop name',
       'owner_name_label': 'Owner Name (Optional)',
       'owner_name_hint': 'e.g. Abebe Kebede',
+      'owner_phone_label': 'Owner Phone Number (Optional)',
+      'owner_phone_hint': 'e.g. 0911234567 or 0712345678',
       'start_button': 'Start Using',
       'open_shop_btn': 'Open Shop Ledger',
       'footer_note': '100% Free • Works Offline • Your data stays on your phone',
@@ -111,11 +120,16 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     }
 
     final ownerName = _ownerNameController.text.trim();
+    final ownerPhone = _ownerPhoneController.text.trim();
 
     // SharedPreferences writes to the phone's local storage
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('shop_name', shopName);
     await prefs.setString('owner_name', ownerName);
+    await prefs.setString('owner_phone', ownerPhone);
+    if ((prefs.getString('telebirr_account') ?? '').isEmpty && ownerPhone.isNotEmpty) {
+      await prefs.setString('telebirr_account', ownerPhone);
+    }
     await prefs.setString('language', _selectedLanguage);
     await prefs.setBool('is_onboarded', true);
 
@@ -144,6 +158,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   void dispose() {
     _shopNameController.dispose();
     _ownerNameController.dispose();
+    _ownerPhoneController.dispose();
     super.dispose();
   }
 
@@ -262,6 +277,27 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 decoration: InputDecoration(
                   hintText: _t('owner_name_hint'),
                   prefixIcon: const Icon(Icons.person_rounded, color: Colors.grey),
+                ),
+                textInputAction: TextInputAction.next,
+              ),
+              const SizedBox(height: 20),
+
+              // Owner Phone Number Input Field (Optional)
+              Text(
+                _t('owner_phone_label'),
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.black87,
+                ),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _ownerPhoneController,
+                keyboardType: TextInputType.phone,
+                decoration: InputDecoration(
+                  hintText: _t('owner_phone_hint'),
+                  prefixIcon: const Icon(Icons.phone_rounded, color: AppTheme.accentGreen),
                 ),
                 textInputAction: TextInputAction.done,
               ),

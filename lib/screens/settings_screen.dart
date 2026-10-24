@@ -52,7 +52,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     final shopName = prefs.getString('shop_name') ?? 'Beder Debter';
     final ownerName = prefs.getString('owner_name') ?? '';
-    final telebirr = prefs.getString('telebirr_account') ?? '';
+    final ownerPhone = prefs.getString('owner_phone') ?? '';
+    final telebirr = prefs.getString('telebirr_account') ?? ownerPhone;
     final cbe = prefs.getString('cbe_account') ?? '';
     final lang = prefs.getString('language') ?? 'en';
     final pinEnabled = prefs.getBool('pin_enabled') ?? false;
@@ -69,7 +70,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     if (_shopNameCtrl.text.isEmpty) _shopNameCtrl.text = shopName;
     if (_ownerNameCtrl.text.isEmpty) _ownerNameCtrl.text = ownerName;
-    if (_telebirrCtrl.text.isEmpty) _telebirrCtrl.text = telebirr;
+    if (_telebirrCtrl.text.isEmpty) _telebirrCtrl.text = telebirr.isNotEmpty ? telebirr : ownerPhone;
     if (_cbeCtrl.text.isEmpty) _cbeCtrl.text = cbe;
 
     if (!mounted) return;
@@ -87,6 +88,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('shop_name', _shopNameCtrl.text.trim());
     await prefs.setString('owner_name', _ownerNameCtrl.text.trim());
+    await prefs.setString('owner_phone', _telebirrCtrl.text.trim());
     await prefs.setString('telebirr_account', _telebirrCtrl.text.trim());
     await prefs.setString('cbe_account', _cbeCtrl.text.trim());
 
