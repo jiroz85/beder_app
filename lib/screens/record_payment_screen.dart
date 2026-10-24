@@ -52,10 +52,15 @@ class _RecordPaymentScreenState extends State<RecordPaymentScreen> {
 
     // Prefer customers who actually owe money
     final debtors = customers.where((c) => c.currentBalance > 0).toList();
-    Customer? selected = widget.preselectedCustomer;
-    if (selected == null && debtors.isNotEmpty) {
+    Customer? selected;
+    if (widget.preselectedCustomer != null) {
+      selected = customers.firstWhere(
+        (c) => c.id == widget.preselectedCustomer!.id,
+        orElse: () => widget.preselectedCustomer!,
+      );
+    } else if (debtors.isNotEmpty) {
       selected = debtors.first;
-    } else if (selected == null && customers.isNotEmpty) {
+    } else if (customers.isNotEmpty) {
       selected = customers.first;
     }
 

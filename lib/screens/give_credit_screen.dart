@@ -49,8 +49,13 @@ class _GiveCreditScreenState extends State<GiveCreditScreen> {
     final lang = prefs.getString('language') ?? 'en';
     final customers = await DatabaseHelper.instance.getAllCustomers();
 
-    Customer? selected = widget.preselectedCustomer;
-    if (selected == null && customers.isNotEmpty) {
+    Customer? selected;
+    if (widget.preselectedCustomer != null) {
+      selected = customers.firstWhere(
+        (c) => c.id == widget.preselectedCustomer!.id,
+        orElse: () => widget.preselectedCustomer!,
+      );
+    } else if (customers.isNotEmpty) {
       selected = customers.first;
     }
 
