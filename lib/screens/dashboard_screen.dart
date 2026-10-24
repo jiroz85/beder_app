@@ -7,6 +7,7 @@ import 'customers_screen.dart';
 import 'give_credit_screen.dart';
 import 'record_payment_screen.dart';
 import 'settings_screen.dart';
+import 'onboarding_screen.dart';
 
 /// PAGE 2: Main Dashboard Screen (ዋና ዳሽቦርድ)
 /// 
@@ -123,6 +124,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
+          tooltip: 'Back to Shop Setup',
+          onPressed: () {
+            Navigator.of(context).pushReplacement(
+              MaterialPageRoute(builder: (context) => const OnboardingScreen()),
+            );
+          },
+        ),
         title: Text(
           _shopName,
           overflow: TextOverflow.ellipsis,
