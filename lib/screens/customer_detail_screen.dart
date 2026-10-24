@@ -1,0 +1,473 @@
+import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
+import '../models/customer.dart';
+import '../models/transaction_record.dart';
+import '../services/database_helper.dart';
+import '../theme/app_theme.dart';
+import 'give_credit_screen.dart';
+import 'record_payment_screen.dart';
+
+/// PAGE 6: Customer Statement & 1-Tap SMS Reminder (የደንበኛ ዝርዝር መረጃ እና ማስታወሻ)
+///
+/// Features:
+/// 1. Complete ledger history with chronological running timeline.
+/// 2. 1-Tap respectful SMS reminder dispatched via native SMS composer.
+/// 3. Direct Phone Call launcher.
+/// 4. Direct "+ Give Credit" and "+ Receive Pay" actions for this customer.
+class CustomerDetailScreen extends StatefulWidget {
+  final Customer customer;
+
+  const CustomerDetailScreen({super.key, required this.customer});
+
+  @override
+  State<CustomerDetailScreen> createState() => _CustomerDetailScreenState();
+}
+
+class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
+  late Customer _customer;
+  List<TransactionRecord> _transactions = [];
+  bool _isLoading = true;
+  String _language = 'en';
+  String _shopName = 'Beder Debter';
+
+  @override
+  void initState() {
+    super.initState();
+    _customer = widget.customer;
+    _loadData();
+  }
+
+  Future<void> _loadData() async {
+    setState(() => _isLoading = true);
+    final prefs = await SharedPreferences.getInstance();
+    final lang = prefs.getString('language') ?? 'en';
+    final shop = prefs.getString('shop_name') ?? 'Beder Debter';
+
+    // Fetch fresh customer details and their transactions
+    final freshCustomer = await DatabaseHelper.instance.getCustomerById(_customer.id!);
+    final txns = await DatabaseHelper.instance.getCustomerTransactions(_customer.id!);
+
+    setState(() {
+      _language = lang;
+      _shopName = shop;
+      if (freshCustomer != null) _customer = freshCustomer;
+      _transactions = txns;
+      _isLoading = false;
+    });
+  }
+
+  // 1-Tap Native SMS Reminder
+  Future<void> _sendSmsReminder() async {
+    if (_customer.phone == null || _customer.phone!.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(_t('no_phone_error')), backgroundColor: AppTheme.accentRed),
+      );
+      return;
+    }
+
+    final message = _buildReminderMessage();
+    final phoneClean = _customer.phone!.replaceAll(' ', '').replaceAll('-', '');
+    final uri = Uri.parse('sms:$phoneClean?body=${Uri.encodeComponent(message)}');
+
+    try {
+      if (await canLaunchUrl(uri)) {
+        await launchUrl(uri);
+      } else {
+        await launchUrl(uri, mode: LaunchMode.externalApplication);
+      }
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not launch SMS app: $e'), backgroundColor: AppTheme.accentRed),
+      );
+    }
+  }
+
+  // Direct Phone Call
+  Future<void> _makePhoneCall() async {
+    if (_customer.phone == null || _customer.phone!.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(_t('no_phone_error')), backgroundColor: AppTheme.accentRed),
+      );
+      return;
+    }
+
+    final uri = Uri.parse('tel:${_customer.phone}');
+    if (await canLaunchUrl(uri)) {
+      await launchUrl(uri);
+    }
+  }
+
+  String _buildReminderMessage() {
+    final balanceStr = _customer.currentBalance.toStringAsFixed(0);
+    if (_language == 'om') {
+      return 'Nagaa ${_customer.name}, Suuqi $_shopName irraa. Liqiin keessan hafe Qr $balanceStr dha. Kaffaluuf yoo mijate galatoomaa!';
+    } else if (_language == 'am') {
+      return 'ሰላም ${_customer.name}፣ ከ$_shopName የወዳጅነት ማስታወሻ ነው። ቀሪ የብድር ሂሳብዎ $balanceStr ብር ነው። ሲመችዎት መክፈል ይችላሉ። እናመሰግናለን!';
+    }
+    // English default
+    return 'Hello ${_customer.name}, friendly reminder from $_shopName. Your outstanding balance is $balanceStr ETB. Please pay when convenient. Thank you!';
+  }
+
+  String _t(String key) {
+    final Map<String, Map<String, String>> dict = {
+      'en': {
+        'title': 'Customer Statement',
+        'outstanding_debt': 'Outstanding Balance',
+        'settled': 'Settled (No Debt)',
+        'send_sms_btn': 'Send SMS Reminder',
+        'call_btn': 'Call',
+        'give_credit': '+ Give Credit',
+        'receive_pay': '+ Receive Pay',
+        'history_title': 'Transaction History',
+        'no_history': 'No transactions for this customer yet.',
+        'no_phone_error': 'This customer does not have a phone number saved.',
+        'delete_customer': 'Delete Customer',
+        'delete_confirm_msg': 'Are you sure you want to delete this customer and their transactions?',
+        'delete_btn': 'Delete',
+        'cancel_btn': 'Cancel',
+        'currency': 'ETB',
+      },
+      'om': {
+        'title': 'Waraqaa Herregaa',
+        'outstanding_debt': 'Liqii Hafe',
+        'settled': 'Kan Kaffalame (Liqii Hin Qabu)',
+        'send_sms_btn': 'Ergaa SMS Ergi',
+        'call_btn': 'Bilbili',
+        'give_credit': '+ Liqii Kenni',
+        'receive_pay': '+ Kaffaltii Fuudhi',
+        'history_title': 'Seenaa Sochii Liqii fi Kaffaltii',
+        'no_history': 'Sochiin maamila kanaa hin jiru.',
+        'no_phone_error': 'Maamilichi lakk bilbilaa hin qabu.',
+        'delete_customer': 'Maamila Haqaa',
+        'delete_confirm_msg': 'Maamila kana fi seenaa isaa hunda haquu barbaadduu?',
+        'delete_btn': 'Haqi',
+        'cancel_btn': 'Dhiisi',
+        'currency': 'Qr',
+      },
+      'am': {
+        'title': 'የደንበኛ ሂሳብ መግለጫ',
+        'outstanding_debt': 'ቀሪ ዕዳ',
+        'settled': 'የተከፈለ (ዕዳ የለም)',
+        'send_sms_btn': 'የSMS ማስታወሻ ላክ',
+        'call_btn': 'ደውል',
+        'give_credit': '+ ብድር ስጥ',
+        'receive_pay': '+ ክፍያ ተቀበል',
+        'history_title': 'የብድር እና ክፍያ ታሪክ',
+        'no_history': 'ለዚህ ደንበኛ የተመዘገበ እንቅስቃሴ የለም።',
+        'no_phone_error': 'ይህ ደንበኛ የተመዘገበ ስልክ ቁጥር የለውም።',
+        'delete_customer': 'ደንበኛውን ሰርዝ',
+        'delete_confirm_msg': 'ይህን ደንበኛ እና ሙሉ የሂሳብ ታሪኩን መሰረዝ ይፈልጋሉ?',
+        'delete_btn': 'ሰርዝ',
+        'cancel_btn': 'ተመለስ',
+        'currency': 'ብር',
+      },
+    };
+    return dict[_language]?[key] ?? key;
+  }
+
+  void _confirmDelete() {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(_t('delete_customer')),
+        content: Text(_t('delete_confirm_msg')),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(_t('cancel_btn')),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: AppTheme.accentRed),
+            onPressed: () async {
+              await DatabaseHelper.instance.deleteCustomer(_customer.id!);
+              Navigator.pop(ctx);
+              Navigator.pop(context, true); // Return to Customers list
+            },
+            child: Text(_t('delete_btn')),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final currency = _t('currency');
+    final hasDebt = _customer.currentBalance > 0;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(_customer.name),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.delete_outline_rounded),
+            tooltip: _t('delete_customer'),
+            onPressed: _confirmDelete,
+          ),
+        ],
+      ),
+      body: _isLoading
+          ? const Center(child: CircularProgressIndicator())
+          : RefreshIndicator(
+              onRefresh: _loadData,
+              child: SingleChildScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.all(18.0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // 1. HERO CUSTOMER PROFILE CARD
+                    Container(
+                      padding: const EdgeInsets.all(20),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: AppTheme.cardBorder),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withOpacity(0.03),
+                            blurRadius: 8,
+                            offset: const Offset(0, 3),
+                          ),
+                        ],
+                      ),
+                      child: Column(
+                        children: [
+                          CircleAvatar(
+                            radius: 28,
+                            backgroundColor: hasDebt ? AppTheme.accentRed.withOpacity(0.12) : AppTheme.accentGreen.withOpacity(0.12),
+                            child: Text(
+                              _customer.name.isNotEmpty ? _customer.name.substring(0, 1).toUpperCase() : '?',
+                              style: TextStyle(
+                                fontSize: 24,
+                                fontWeight: FontWeight.bold,
+                                color: hasDebt ? AppTheme.accentRed : AppTheme.accentGreen,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          Text(
+                            _customer.name,
+                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 20),
+                          ),
+                          if (_customer.nickname != null && _customer.nickname!.isNotEmpty)
+                            Text(
+                              _customer.nickname!,
+                              style: TextStyle(color: Colors.grey.shade600, fontSize: 14),
+                            ),
+                          const SizedBox(height: 14),
+
+                          // Outstanding Debt Box
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                            decoration: BoxDecoration(
+                              color: hasDebt ? Colors.red.shade50 : Colors.green.shade50,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: hasDebt ? Colors.red.shade200 : Colors.green.shade200,
+                              ),
+                            ),
+                            child: Column(
+                              children: [
+                                Text(
+                                  hasDebt ? _t('outstanding_debt') : _t('settled'),
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                    color: hasDebt ? AppTheme.accentRed : AppTheme.accentGreen,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  '${_customer.currentBalance.toStringAsFixed(2)} $currency',
+                                  style: TextStyle(
+                                    fontSize: 28,
+                                    fontWeight: FontWeight.w900,
+                                    color: hasDebt ? AppTheme.accentRed : AppTheme.accentGreen,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+
+                          // PHONE & CALL BUTTON
+                          if (_customer.phone != null && _customer.phone!.isNotEmpty)
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Text(
+                                  _customer.phone!,
+                                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                                ),
+                                const SizedBox(width: 12),
+                                OutlinedButton.icon(
+                                  style: OutlinedButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                                  ),
+                                  icon: const Icon(Icons.call, size: 16, color: AppTheme.primaryBlue),
+                                  label: Text(_t('call_btn')),
+                                  onPressed: _makePhoneCall,
+                                ),
+                              ],
+                            ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+
+                    // 2. 1-TAP SMS REMINDER BUTTON (If has debt)
+                    if (hasDebt && _customer.phone != null && _customer.phone!.isNotEmpty) ...[
+                      ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppTheme.primaryNavy,
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        ),
+                        icon: const Icon(Icons.message_rounded, color: Colors.white),
+                        label: Text(
+                          _t('send_sms_btn'),
+                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Colors.white),
+                        ),
+                        onPressed: _sendSmsReminder,
+                      ),
+                      const SizedBox(height: 16),
+                    ],
+
+                    // 3. FAST ACTION BUTTONS (+ Give Credit, + Receive Pay)
+                    Row(
+                      children: [
+                        Expanded(
+                          child: ElevatedButton.icon(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppTheme.accentRed,
+                              padding: const EdgeInsets.symmetric(vertical: 12),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                            ),
+                            icon: const Icon(Icons.remove_circle_outline, color: Colors.white, size: 18),
+                            label: Text(
+                              _t('give_credit'),
+                              style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white, fontSize: 14),
+                            ),
+                            onPressed: () {
+                              Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (context) => GiveCreditScreen(preselectedCustomer: _customer),
+                                ),
+                              ).then((_) => _loadData());
+                            },
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: ElevatedButton.icon(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppTheme.accentGreen,
+                              padding: const EdgeInsets.symmetric(vertical: 12),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                            ),
+                            icon: const Icon(Icons.add_circle_outline, color: Colors.white, size: 18),
+                            label: Text(
+                              _t('receive_pay'),
+                              style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white, fontSize: 14),
+                            ),
+                            onPressed: () {
+                              Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (context) => RecordPaymentScreen(preselectedCustomer: _customer),
+                                ),
+                              ).then((_) => _loadData());
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 24),
+
+                    // 4. TRANSACTION HISTORY HEADER
+                    Text(
+                      _t('history_title'),
+                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
+                    ),
+                    const SizedBox(height: 12),
+
+                    // 5. TIMELINE LIST
+                    if (_transactions.isEmpty)
+                      Container(
+                        padding: const EdgeInsets.all(24),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: AppTheme.cardBorder),
+                        ),
+                        child: Center(
+                          child: Text(
+                            _t('no_history'),
+                            style: TextStyle(color: Colors.grey.shade600),
+                          ),
+                        ),
+                      )
+                    else
+                      ..._transactions.map((tx) {
+                        final isCredit = tx.type == 'credit';
+                        final color = isCredit ? AppTheme.accentRed : AppTheme.accentGreen;
+                        final prefix = isCredit ? '+' : '-';
+                        final dateStr = tx.createdAt.toIso8601String().substring(0, 10);
+
+                        return Container(
+                          margin: const EdgeInsets.only(bottom: 10),
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: AppTheme.cardBorder),
+                          ),
+                          child: Row(
+                            children: [
+                              CircleAvatar(
+                                radius: 18,
+                                backgroundColor: color.withOpacity(0.12),
+                                child: Icon(
+                                  isCredit ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded,
+                                  color: color,
+                                  size: 18,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      tx.note ?? (isCredit ? 'Credit' : 'Payment (${tx.paymentMethod.toUpperCase()})'),
+                                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                                    ),
+                                    Text(
+                                      dateStr,
+                                      style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Text(
+                                '$prefix${tx.amount.toStringAsFixed(2)} $currency',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w900,
+                                  fontSize: 16,
+                                  color: color,
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      }),
+                    const SizedBox(height: 30),
+                  ],
+                ),
+              ),
+            ),
+    );
+  }
+}

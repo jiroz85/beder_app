@@ -263,4 +263,31 @@ class DatabaseHelper {
       return txId;
     });
   }
+
+  /// Get all transactions for a specific customer
+  Future<List<TransactionRecord>> getCustomerTransactions(int customerId) async {
+    final db = await instance.database;
+    final result = await db.query(
+      'transactions',
+      where: 'customer_id = ?',
+      whereArgs: [customerId],
+      orderBy: 'created_at DESC',
+    );
+    return result.map((e) => TransactionRecord.fromMap(e)).toList();
+  }
+
+  /// Get fresh single customer data
+  Future<Customer?> getCustomerById(int customerId) async {
+    final db = await instance.database;
+    final result = await db.query(
+      'customers',
+      where: 'id = ?',
+      whereArgs: [customerId],
+      limit: 1,
+    );
+    if (result.isNotEmpty) {
+      return Customer.fromMap(result.first);
+    }
+    return null;
+  }
 }

@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/customer.dart';
 import '../services/database_helper.dart';
 import '../theme/app_theme.dart';
+import 'customer_detail_screen.dart';
 
 /// PAGE 3: Customer Debt List (Tarree Maamiltootaa / የደንበኞች ዝርዝር)
 ///
@@ -502,9 +503,11 @@ class _CustomersScreenState extends State<CustomersScreen> {
           ],
         ),
         onTap: () {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Customer Statement: ${customer.name}')),
-          );
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (context) => CustomerDetailScreen(customer: customer),
+            ),
+          ).then((_) => _loadData());
         },
       ),
     );
