@@ -44,8 +44,10 @@ class _RecordPaymentScreenState extends State<RecordPaymentScreen> {
     });
   }
 
-  Future<void> _loadData() async {
-    setState(() => _isLoading = true);
+  Future<void> _loadData({bool silent = false}) async {
+    if (!silent && _customers.isEmpty) {
+      setState(() => _isLoading = true);
+    }
     final prefs = await SharedPreferences.getInstance();
     final lang = prefs.getString('language') ?? 'en';
     final customers = await DatabaseHelper.instance.getAllCustomers();
@@ -64,6 +66,7 @@ class _RecordPaymentScreenState extends State<RecordPaymentScreen> {
       selected = customers.first;
     }
 
+    if (!mounted) return;
     setState(() {
       _language = lang;
       _customers = customers;
@@ -264,6 +267,7 @@ class _RecordPaymentScreenState extends State<RecordPaymentScreen> {
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : SingleChildScrollView(
+              physics: const BouncingScrollPhysics(),
               padding: const EdgeInsets.all(20.0),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,

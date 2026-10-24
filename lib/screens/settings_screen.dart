@@ -43,7 +43,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _loadSettings() async {
-    setState(() => _isLoading = true);
+    if (_shopNameCtrl.text.isEmpty) {
+      setState(() => _isLoading = true);
+    }
     final prefs = await SharedPreferences.getInstance();
 
     final shopName = prefs.getString('shop_name') ?? 'Beder Debter';
@@ -54,14 +56,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final pinEnabled = prefs.getBool('pin_enabled') ?? false;
     final pin = prefs.getString('pin_code') ?? '';
 
-    final customers = await DatabaseHelper.instance.getAllCustomers();
-    final txns = await DatabaseHelper.instance.getRecentTransactions(limit: 500);
+    // Parallel fetch for instant loading
+    final results = await Future.wait([
+      DatabaseHelper.instance.getAllCustomers(),
+      DatabaseHelper.instance.getRecentTransactions(limit: 500),
+    ]);
 
-    _shopNameCtrl.text = shopName;
-    _ownerNameCtrl.text = ownerName;
-    _telebirrCtrl.text = telebirr;
-    _cbeCtrl.text = cbe;
+    final customers = results[0] as List<Customer>;
+    final txns = results[1] as List<TransactionRecord>;
 
+    if (_shopNameCtrl.text.isEmpty) _shopNameCtrl.text = shopName;
+    if (_ownerNameCtrl.text.isEmpty) _ownerNameCtrl.text = ownerName;
+    if (_telebirrCtrl.text.isEmpty) _telebirrCtrl.text = telebirr;
+    if (_cbeCtrl.text.isEmpty) _cbeCtrl.text = cbe;
+
+    if (!mounted) return;
     setState(() {
       _language = lang;
       _pinLockEnabled = pinEnabled;
@@ -278,6 +287,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : SingleChildScrollView(
+              physics: const BouncingScrollPhysics(),
               padding: const EdgeInsets.all(18.0),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,

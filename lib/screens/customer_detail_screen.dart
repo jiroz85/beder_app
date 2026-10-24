@@ -40,18 +40,26 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
     _loadData();
   }
 
-  Future<void> _loadData() async {
-    setState(() => _isLoading = true);
+  Future<void> _loadData({bool silent = false}) async {
+    if (!silent && _transactions.isEmpty) {
+      setState(() => _isLoading = true);
+    }
     final prefs = await SharedPreferences.getInstance();
     final lang = prefs.getString('language') ?? 'en';
     final shop = prefs.getString('shop_name') ?? 'Beder Debter';
     final telebirr = prefs.getString('telebirr_account') ?? '';
     final cbe = prefs.getString('cbe_account') ?? '';
 
-    // Fetch fresh customer details and their transactions
-    final freshCustomer = await DatabaseHelper.instance.getCustomerById(_customer.id!);
-    final txns = await DatabaseHelper.instance.getCustomerTransactions(_customer.id!);
+    // Parallel fetch for instant loading
+    final results = await Future.wait([
+      DatabaseHelper.instance.getCustomerById(_customer.id!),
+      DatabaseHelper.instance.getCustomerTransactions(_customer.id!),
+    ]);
 
+    final freshCustomer = results[0] as Customer?;
+    final txns = results[1] as List<TransactionRecord>;
+
+    if (!mounted) return;
     setState(() {
       _language = lang;
       _shopName = shop;
@@ -225,9 +233,9 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : RefreshIndicator(
-              onRefresh: _loadData,
+              onRefresh: () => _loadData(silent: true),
               child: SingleChildScrollView(
-                physics: const AlwaysScrollableScrollPhysics(),
+                physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
                 padding: const EdgeInsets.all(18.0),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -371,7 +379,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
                                 MaterialPageRoute(
                                   builder: (context) => GiveCreditScreen(preselectedCustomer: _customer),
                                 ),
-                              ).then((_) => _loadData());
+                              ).then((_) => _loadData(silent: true));
                             },
                           ),
                         ),
@@ -393,7 +401,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
                                 MaterialPageRoute(
                                   builder: (context) => RecordPaymentScreen(preselectedCustomer: _customer),
                                 ),
-                              ).then((_) => _loadData());
+                              ).then((_) => _loadData(silent: true));
                             },
                           ),
                         ),

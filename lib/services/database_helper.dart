@@ -25,6 +25,13 @@ class DatabaseHelper {
       path,
       version: 1,
       onCreate: _createDB,
+      onOpen: (db) async {
+        // High-performance B-tree indexes for instant querying with zero lag
+        await db.execute('CREATE INDEX IF NOT EXISTS idx_txn_cust ON transactions(customer_id);');
+        await db.execute('CREATE INDEX IF NOT EXISTS idx_txn_date ON transactions(created_at);');
+        await db.execute('CREATE INDEX IF NOT EXISTS idx_txn_type ON transactions(type);');
+        await db.execute('CREATE INDEX IF NOT EXISTS idx_cust_bal ON customers(current_balance);');
+      },
     );
   }
 
@@ -97,6 +104,30 @@ class DatabaseHelper {
   }
 
   // --- DASHBOARD METRICS ---
+
+  /// Consolidated high-performance query: loads all dashboard metrics in parallel
+  Future<Map<String, dynamic>> getDashboardMetrics() async {
+    final db = await instance.database;
+    final todayStr = DateTime.now().toIso8601String().substring(0, 10);
+
+    final results = await Future.wait([
+      db.rawQuery('SELECT SUM(current_balance) as total, COUNT(CASE WHEN current_balance > 0 THEN 1 END) as debtors FROM customers WHERE current_balance > 0'),
+      db.rawQuery("SELECT SUM(CASE WHEN type = 'payment' THEN amount ELSE 0 END) as collected, SUM(CASE WHEN type = 'credit' THEN amount ELSE 0 END) as credit FROM transactions WHERE created_at LIKE ?", ['$todayStr%']),
+      db.query('transactions', orderBy: 'created_at DESC', limit: 8),
+    ]);
+
+    final custStats = (results[0] as List<Map<String, Object?>>).first;
+    final txnStats = (results[1] as List<Map<String, Object?>>).first;
+    final recentList = (results[2] as List<Map<String, Object?>>).map((e) => TransactionRecord.fromMap(e)).toList();
+
+    return {
+      'totalDebt': (custStats['total'] as num?)?.toDouble() ?? 0.0,
+      'debtorsCount': (custStats['debtors'] as num?)?.toInt() ?? 0,
+      'todayCollected': (txnStats['collected'] as num?)?.toDouble() ?? 0.0,
+      'todayCredit': (txnStats['credit'] as num?)?.toDouble() ?? 0.0,
+      'recentTransactions': recentList,
+    };
+  }
 
   /// Total unpaid credit across all customers
   Future<double> getTotalOutstandingDebt() async {

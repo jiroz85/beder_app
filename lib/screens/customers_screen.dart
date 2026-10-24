@@ -34,8 +34,10 @@ class _CustomersScreenState extends State<CustomersScreen> {
     _searchController.addListener(_applyFilterAndSearch);
   }
 
-  Future<void> _loadData() async {
-    setState(() => _isLoading = true);
+  Future<void> _loadData({bool silent = false}) async {
+    if (!silent && _allCustomers.isEmpty) {
+      setState(() => _isLoading = true);
+    }
     final prefs = await SharedPreferences.getInstance();
     String lang = prefs.getString('language') ?? 'en';
     if (lang != 'en' && lang != 'om' && lang != 'am') {
@@ -43,6 +45,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
     }
     final customers = await DatabaseHelper.instance.getAllCustomers();
 
+    if (!mounted) return;
     setState(() {
       _language = lang;
       _allCustomers = customers;
@@ -280,7 +283,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(content: Text(_t('customer_added')), backgroundColor: AppTheme.accentGreen),
                     );
-                    _loadData(); // Refresh list
+                    _loadData(silent: true); // Refresh list seamlessly
                   },
                   child: Text(_t('save_btn')),
                 ),
@@ -385,14 +388,18 @@ class _CustomersScreenState extends State<CustomersScreen> {
                             ],
                           ),
                         )
-                      : ListView.separated(
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-                          itemCount: _filteredCustomers.length,
-                          separatorBuilder: (_, __) => const SizedBox(height: 10),
-                          itemBuilder: (context, index) {
-                            final customer = _filteredCustomers[index];
-                            return _buildCustomerCard(customer, currency);
-                          },
+                      : RefreshIndicator(
+                          onRefresh: () => _loadData(silent: true),
+                          child: ListView.separated(
+                            physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+                            itemCount: _filteredCustomers.length,
+                            separatorBuilder: (_, __) => const SizedBox(height: 10),
+                            itemBuilder: (context, index) {
+                              final customer = _filteredCustomers[index];
+                              return _buildCustomerCard(customer, currency);
+                            },
+                          ),
                         ),
                 ),
               ],
@@ -507,7 +514,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
             MaterialPageRoute(
               builder: (context) => CustomerDetailScreen(customer: customer),
             ),
-          ).then((_) => _loadData());
+          ).then((_) => _loadData(silent: true));
         },
       ),
     );

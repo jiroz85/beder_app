@@ -40,8 +40,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
     _loadDashboardData();
   }
 
-  Future<void> _loadDashboardData() async {
-    setState(() => _isLoading = true);
+  Future<void> _loadDashboardData({bool silent = false}) async {
+    // Only show full-screen loader on initial cold start if we don't have data
+    if (!silent && _recentTransactions.isEmpty && _totalDebt == 0.0) {
+      setState(() => _isLoading = true);
+    }
 
     final prefs = await SharedPreferences.getInstance();
     final shopName = prefs.getString('shop_name') ?? 'Beder Debter';
@@ -52,20 +55,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
       language = 'en';
     }
 
-    final totalDebt = await DatabaseHelper.instance.getTotalOutstandingDebt();
-    final todayCollected = await DatabaseHelper.instance.getTodayCollected();
-    final todayCredit = await DatabaseHelper.instance.getTodayCreditGiven();
-    final debtorsCount = await DatabaseHelper.instance.getActiveDebtorsCount();
-    final recentTxns = await DatabaseHelper.instance.getRecentTransactions(limit: 6);
+    // High performance consolidated parallel query
+    final metrics = await DatabaseHelper.instance.getDashboardMetrics();
 
+    if (!mounted) return;
     setState(() {
       _shopName = shopName;
       _language = language;
-      _totalDebt = totalDebt;
-      _todayCollected = todayCollected;
-      _todayCredit = todayCredit;
-      _debtorsCount = debtorsCount;
-      _recentTransactions = recentTxns;
+      _totalDebt = metrics['totalDebt'] as double;
+      _todayCollected = metrics['todayCollected'] as double;
+      _todayCredit = metrics['todayCredit'] as double;
+      _debtorsCount = metrics['debtorsCount'] as int;
+      _recentTransactions = metrics['recentTransactions'] as List<TransactionRecord>;
       _isLoading = false;
     });
   }
@@ -157,7 +158,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           IconButton(
             icon: const Icon(Icons.refresh_rounded),
             tooltip: 'Refresh',
-            onPressed: _loadDashboardData,
+            onPressed: () => _loadDashboardData(silent: true),
           ),
           const SizedBox(width: 8),
         ],
@@ -165,9 +166,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : RefreshIndicator(
-              onRefresh: _loadDashboardData,
+              onRefresh: () => _loadDashboardData(silent: true),
               child: SingleChildScrollView(
-                physics: const AlwaysScrollableScrollPhysics(),
+                physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
                 padding: const EdgeInsets.symmetric(horizontal: 18.0, vertical: 16.0),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -222,7 +223,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                 MaterialPageRoute(builder: (context) => const GiveCreditScreen()),
                               ).then((val) {
                                 if (val == true) {
-                                  _loadDashboardData();
+                                  _loadDashboardData(silent: true);
                                 }
                               });
                             },
@@ -248,7 +249,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                 MaterialPageRoute(builder: (context) => const RecordPaymentScreen()),
                               ).then((val) {
                                 if (val == true) {
-                                  _loadDashboardData();
+                                  _loadDashboardData(silent: true);
                                 }
                               });
                             },
@@ -307,11 +308,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
           if (index == 1) {
             Navigator.of(context).push(
               MaterialPageRoute(builder: (context) => const CustomersScreen()),
-            ).then((_) => _loadDashboardData());
+            ).then((_) => _loadDashboardData(silent: true));
           } else if (index == 2) {
             Navigator.of(context).push(
               MaterialPageRoute(builder: (context) => const SettingsScreen()),
-            ).then((_) => _loadDashboardData());
+            ).then((_) => _loadDashboardData(silent: true));
           }
         },
         items: const [
@@ -369,7 +370,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 onTap: () {
                   Navigator.of(context).push(
                     MaterialPageRoute(builder: (context) => const CustomersScreen()),
-                  ).then((_) => _loadDashboardData());
+                  ).then((_) => _loadDashboardData(silent: true));
                 },
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -471,7 +472,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             MaterialPageRoute(
               builder: (context) => CustomerDetailScreen(customer: customer),
             ),
-          ).then((_) => _loadDashboardData());
+          ).then((_) => _loadDashboardData(silent: true));
         }
       },
       child: Container(
