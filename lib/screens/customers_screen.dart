@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/customer.dart';
 import '../services/database_helper.dart';
+import '../services/amharic_normalizer.dart';
 import '../theme/app_theme.dart';
 import 'customer_detail_screen.dart';
 
@@ -75,13 +76,26 @@ class _CustomersScreenState extends State<CustomersScreen> {
       list = list.where((c) => c.currentBalance <= 0).toList();
     }
 
-    // Apply Search Query
+    // Apply Search Query with Amharic Fidel Normalization
     if (query.isNotEmpty) {
+      // Normalize the query for fuzzy matching
+      final normalizedQuery = AmharicNormalizer.normalize(query);
+      
       list = list.where((c) {
         final name = c.name.toLowerCase();
         final phone = (c.phone ?? '').toLowerCase();
         final nickname = (c.nickname ?? '').toLowerCase();
-        return name.contains(query) || phone.contains(query) || nickname.contains(query);
+        
+        // Apply Amharic normalization to search fields
+        final normalizedName = AmharicNormalizer.normalize(name);
+        final normalizedNickname = AmharicNormalizer.normalize(nickname);
+        
+        // Check for matches in normalized or original fields
+        return normalizedName.contains(normalizedQuery) || 
+               name.contains(query) || 
+               phone.contains(query) || 
+               normalizedNickname.contains(normalizedQuery) || 
+               nickname.contains(query);
       }).toList();
     }
 
