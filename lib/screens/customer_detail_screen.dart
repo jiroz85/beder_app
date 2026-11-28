@@ -98,6 +98,54 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
     }
   }
 
+  // Share to Telegram
+  Future<void> _shareToTelegram() async {
+    final message = _buildReminderMessage();
+    final uri = Uri.parse('tg://msg?text=${Uri.encodeComponent(message)}');
+
+    try {
+      if (await canLaunchUrl(uri)) {
+        await launchUrl(uri);
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Telegram app not installed'), backgroundColor: AppTheme.accentRed),
+        );
+      }
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not launch Telegram: $e'), backgroundColor: AppTheme.accentRed),
+      );
+    }
+  }
+
+  // Share to WhatsApp
+  Future<void> _shareToWhatsApp() async {
+    if (_customer.phone == null || _customer.phone!.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(_t('no_phone_error')), backgroundColor: AppTheme.accentRed),
+      );
+      return;
+    }
+
+    final message = _buildReminderMessage();
+    final phoneClean = _customer.phone!.replaceAll(' ', '').replaceAll('-', '');
+    final uri = Uri.parse('https://wa.me/$phoneClean?text=${Uri.encodeComponent(message)}');
+
+    try {
+      if (await canLaunchUrl(uri)) {
+        await launchUrl(uri);
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('WhatsApp not installed'), backgroundColor: AppTheme.accentRed),
+        );
+      }
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not launch WhatsApp: $e'), backgroundColor: AppTheme.accentRed),
+      );
+    }
+  }
+
   // Direct Phone Call
   Future<void> _makePhoneCall() async {
     if (_customer.phone == null || _customer.phone!.isEmpty) {
@@ -140,6 +188,8 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
         'outstanding_debt': 'Outstanding Balance',
         'settled': 'Settled (No Debt)',
         'send_sms_btn': 'Send SMS Reminder',
+        'share_telegram_btn': 'Share to Telegram',
+        'share_whatsapp_btn': 'Share to WhatsApp',
         'call_btn': 'Call',
         'give_credit': '+ Give Credit',
         'receive_pay': '+ Receive Pay',
@@ -157,6 +207,8 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
         'outstanding_debt': 'Liqii Hafe',
         'settled': 'Kan Kaffalame (Liqii Hin Qabu)',
         'send_sms_btn': 'Ergaa SMS Ergi',
+        'share_telegram_btn': 'Telegram irratti Qoodhi',
+        'share_whatsapp_btn': 'WhatsApp irratti Qoodhi',
         'call_btn': 'Bilbili',
         'give_credit': '+ Liqii Kenni',
         'receive_pay': '+ Kaffaltii Fuudhi',
@@ -174,6 +226,8 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
         'outstanding_debt': 'ቀሪ ዕዳ',
         'settled': 'የተከፈለ (ዕዳ የለም)',
         'send_sms_btn': 'የSMS ማስታወሻ ላክ',
+        'share_telegram_btn': 'ወደ Telegram አጋራ',
+        'share_whatsapp_btn': 'ወደ WhatsApp አጋራ',
         'call_btn': 'ደውል',
         'give_credit': '+ ብድር ስጥ',
         'receive_pay': '+ ክፍያ ተቀበል',
@@ -342,8 +396,9 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
                     ),
                     const SizedBox(height: 16),
 
-                    // 2. 1-TAP SMS REMINDER BUTTON (If has debt)
+                    // 2. MULTI-CHANNEL REMINDER BUTTONS (If has debt)
                     if (hasDebt && _customer.phone != null && _customer.phone!.isNotEmpty) ...[
+                      // SMS Button
                       ElevatedButton.icon(
                         style: ElevatedButton.styleFrom(
                           backgroundColor: AppTheme.primaryNavy,
@@ -356,6 +411,44 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
                           style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Colors.white),
                         ),
                         onPressed: _sendSmsReminder,
+                      ),
+                      const SizedBox(height: 12),
+
+                      // Telegram & WhatsApp Share Buttons
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              style: OutlinedButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(vertical: 12),
+                                side: const BorderSide(color: Color(0xFF0088cc), width: 1.5),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                              ),
+                              icon: const Icon(Icons.send_rounded, color: Color(0xFF0088cc), size: 18),
+                              label: Text(
+                                _t('share_telegram_btn'),
+                                style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF0088cc)),
+                              ),
+                              onPressed: _shareToTelegram,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              style: OutlinedButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(vertical: 12),
+                                side: const BorderSide(color: Color(0xFF25D366), width: 1.5),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                              ),
+                              icon: const Icon(Icons.whatsapp_rounded, color: Color(0xFF25D366), size: 18),
+                              label: Text(
+                                _t('share_whatsapp_btn'),
+                                style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF25D366)),
+                              ),
+                              onPressed: _shareToWhatsApp,
+                            ),
+                          ),
+                        ],
                       ),
                       const SizedBox(height: 16),
                     ],
