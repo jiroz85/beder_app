@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../models/customer.dart';
 import '../models/transaction_record.dart';
 import '../services/database_helper.dart';
+import '../services/date_formatter.dart';
 import '../theme/app_theme.dart';
 import 'give_credit_screen.dart';
 import 'record_payment_screen.dart';
@@ -438,6 +439,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
                         final color = isCredit ? AppTheme.accentRed : AppTheme.accentGreen;
                         final prefix = isCredit ? '+' : '-';
                         final dateStr = tx.createdAt.toIso8601String().substring(0, 10);
+                        final formattedDate = DateFormatter.formatShortDate(tx.createdAt, language: _language);
 
                         return Container(
                           margin: const EdgeInsets.only(bottom: 10),
@@ -467,9 +469,15 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
                                       tx.note ?? (isCredit ? 'Credit' : 'Payment (${tx.paymentMethod.toUpperCase()})'),
                                       style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
                                     ),
-                                    Text(
-                                      dateStr,
-                                      style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
+                                    FutureBuilder<String>(
+                                      future: DateFormatter.formatDate(tx.createdAt, language: _language),
+                                      builder: (context, snapshot) {
+                                        final displayDate = snapshot.data ?? dateStr;
+                                        return Text(
+                                          displayDate,
+                                          style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
+                                        );
+                                      },
                                     ),
                                   ],
                                 ),

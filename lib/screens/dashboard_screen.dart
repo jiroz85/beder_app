@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../services/database_helper.dart';
+import '../services/date_formatter.dart';
 import '../models/transaction_record.dart';
 import '../theme/app_theme.dart';
 import 'customers_screen.dart';
@@ -462,6 +463,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final amountColor = isCredit ? AppTheme.accentRed : AppTheme.accentGreen;
     final prefix = isCredit ? '+' : '-';
     final dateStr = tx.createdAt.toIso8601String().substring(0, 10);
+    final formattedDate = DateFormatter.formatShortDate(tx.createdAt, language: _language);
 
     return InkWell(
       borderRadius: BorderRadius.circular(12),
@@ -517,9 +519,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         const Text('•', style: TextStyle(color: Colors.grey, fontSize: 12)),
                         const SizedBox(width: 6),
                       ],
-                      Text(
-                        dateStr,
-                        style: TextStyle(color: Colors.grey.shade500, fontSize: 11),
+                      FutureBuilder<String>(
+                        future: DateFormatter.formatDate(tx.createdAt, language: _language),
+                        builder: (context, snapshot) {
+                          final displayDate = snapshot.data ?? dateStr;
+                          return Text(
+                            displayDate,
+                            style: TextStyle(color: Colors.grey.shade500, fontSize: 11),
+                          );
+                        },
                       ),
                     ],
                   ),

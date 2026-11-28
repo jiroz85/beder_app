@@ -34,6 +34,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool _pinLockEnabled = false;
   String _pinCode = '';
   bool _isLoading = true;
+  bool _useEthiopianCalendar = false;
 
   int _customerCount = 0;
   int _transactionCount = 0;
@@ -58,6 +59,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final lang = prefs.getString('language') ?? 'en';
     final pinEnabled = prefs.getBool('pin_enabled') ?? false;
     final pin = prefs.getString('pin_code') ?? '';
+    final useEthCal = prefs.getBool('use_ethiopian_calendar') ?? false;
 
     // Parallel fetch for instant loading
     final results = await Future.wait([
@@ -78,6 +80,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _language = lang;
       _pinLockEnabled = pinEnabled;
       _pinCode = pin;
+      _useEthiopianCalendar = useEthCal;
       _customerCount = customers.length;
       _transactionCount = txns.length;
       _isLoading = false;
@@ -207,6 +210,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
         'save_shop_btn': 'Save Shop Details',
         'saved_success': 'Settings saved successfully!',
         'lang_section': 'App Language',
+        'calendar_section': 'Calendar System',
+        'calendar_toggle': 'Use Ethiopian Calendar (E.C.)',
+        'calendar_toggle_sub': 'Display dates in Ethiopian calendar format',
         'security_section': 'App Security',
         'pin_lock': '4-Digit Security PIN Lock',
         'pin_lock_sub': 'Protects ledger when phone is on shop counter',
@@ -231,6 +237,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
         'save_shop_btn': 'Oodeeffannoo Suuqi Galchi',
         'saved_success': 'Qindaa\'inni milkaa\'inaan ol-kaa\'ameera!',
         'lang_section': 'Afaan Applikeshinii',
+        'calendar_section': 'Sirna Dhaha',
+        'calendar_toggle': 'Daha Itoophiyaa (E.C.) Fayyadami',
+        'calendar_toggle_sub': 'Guyyaa keessatti daha Itoophiyaa agarsiisu',
         'security_section': 'Nageenya Applikeshinii',
         'pin_lock': 'Koodii PIN Nageenyaa (Digit 4)',
         'pin_lock_sub': 'Yeroo bilbilli suuqi keessa jiru herrega eega',
@@ -255,6 +264,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
         'save_shop_btn': 'የሱቅ መረጃውን መዝግብ',
         'saved_success': 'ማስተካከያው በተሳካ ሁኔታ ተመዝግቧል!',
         'lang_section': 'የአፕሊኬሽኑ ቋንቋ',
+        'calendar_section': 'የቀን መቁጠሪያ ስርዓት',
+        'calendar_toggle': 'የኢትዮጵያ ቀን መቁጠሪያ (ዓ.ም) ተጠቀም',
+        'calendar_toggle_sub': 'ቀናትን በኢትዮጵያ ቀን መቁጠሪያ አሳይ',
         'security_section': 'የአፑ ደህንነት',
         'pin_lock': 'ባለ 4-አሃዝ የደህንነት ፒን (PIN)',
         'pin_lock_sub': 'ስልኩ ሱቅ ውስጥ ሲቀመጥ ሂሳቡን ይጠብቃል',
@@ -370,7 +382,34 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                   const SizedBox(height: 24),
 
-                  // 3. SECURITY PIN SECTION
+                  // 3. CALENDAR SYSTEM SECTION
+                  _buildSectionHeader(Icons.calendar_today_rounded, _t('calendar_section')),
+                  const SizedBox(height: 12),
+
+                  Container(
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: AppTheme.cardBorder),
+                    ),
+                    child: SwitchListTile(
+                      secondary: const Icon(Icons.event_rounded, color: AppTheme.primaryNavy),
+                      title: Text(_t('calendar_toggle'), style: const TextStyle(fontWeight: FontWeight.bold)),
+                      subtitle: Text(_t('calendar_toggle_sub'), style: const TextStyle(fontSize: 12)),
+                      value: _useEthiopianCalendar,
+                      activeColor: AppTheme.primaryNavy,
+                      onChanged: (val) async {
+                        final prefs = await SharedPreferences.getInstance();
+                        await prefs.setBool('use_ethiopian_calendar', val);
+                        setState(() {
+                          _useEthiopianCalendar = val;
+                        });
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+
+                  // 4. SECURITY PIN SECTION
                   _buildSectionHeader(Icons.security_rounded, _t('security_section')),
                   const SizedBox(height: 12),
 
@@ -402,7 +441,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                   const SizedBox(height: 24),
 
-                  // 4. BACKUP & HEALTH SECTION
+                  // 5. BACKUP & HEALTH SECTION
                   _buildSectionHeader(Icons.backup_rounded, _t('backup_section')),
                   const SizedBox(height: 12),
 
