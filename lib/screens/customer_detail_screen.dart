@@ -440,7 +440,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
                                 side: const BorderSide(color: Color(0xFF25D366), width: 1.5),
                                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                               ),
-                              icon: const Icon(Icons.whatsapp_rounded, color: Color(0xFF25D366), size: 18),
+                              icon: const Icon(Icons.chat_rounded, color: Color(0xFF25D366), size: 18),
                               label: Text(
                                 _t('share_whatsapp_btn'),
                                 style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF25D366)),
