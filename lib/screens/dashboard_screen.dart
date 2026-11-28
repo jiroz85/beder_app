@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../services/database_helper.dart';
 import '../services/date_formatter.dart';
+import '../models/customer.dart';
 import '../models/transaction_record.dart';
 import '../theme/app_theme.dart';
 import 'customers_screen.dart';
@@ -33,6 +34,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   double _todayCredit = 0.0;
   int _debtorsCount = 0;
   List<TransactionRecord> _recentTransactions = [];
+  List<Customer> _highRiskCustomers = [];
   bool _isLoading = true;
 
   @override
@@ -58,6 +60,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
     // High performance consolidated parallel query
     final metrics = await DatabaseHelper.instance.getDashboardMetrics();
+    final highRiskCustomers = await DatabaseHelper.instance.getHighRiskCustomers();
 
     if (!mounted) return;
     setState(() {
@@ -68,6 +71,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       _todayCredit = metrics['todayCredit'] as double;
       _debtorsCount = metrics['debtorsCount'] as int;
       _recentTransactions = metrics['recentTransactions'] as List<TransactionRecord>;
+      _highRiskCustomers = highRiskCustomers;
       _isLoading = false;
     });
   }
@@ -93,6 +97,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
         'receive_pay_btn': '+ ክፍያ ተቀበል',
         'recent_title': 'የቅርብ ጊዜ እንቅስቃሴዎች',
         'no_transactions': 'እስካሁን የተመዘገበ እንቅስቃሴ የለም',
+        'high_risk_title': 'ያልተከፈሉ ከ 30 ቀናት በላይ',
+        'high_risk_subtitle': 'የእነዚህ ደንበኞች ብድር ለ30 ቀናት ካለፈ ጊዜ ወደ ኋላ ቀርቷል',
+        'no_high_risk': 'ምንም የኃላፊነት የለም',
         'currency': 'ብር',
       },
       'om': {
@@ -104,6 +111,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
         'receive_pay_btn': '+ Kaffaltii fuudhi',
         'recent_title': 'Sochii dhihoo',
         'no_transactions': 'Sochiin galmaa\'e hin jiru',
+        'high_risk_title': 'Jalqaba 30 Ji\'a Irraa Kan Hafe',
+        'high_risk_subtitle': 'Liqiin maamila kanaa 30 ji\'a irraa kan darbe',
+        'no_high_risk': 'Jalqabaa hin jiru',
         'currency': 'Qr',
       },
       'en': {
@@ -115,6 +125,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
         'receive_pay_btn': '+ Receive Pay',
         'recent_title': 'Recent Transactions',
         'no_transactions': 'No transactions recorded yet',
+        'high_risk_title': 'Unpaid for 30+ Days',
+        'high_risk_subtitle': 'These customers have not made payments in over 30 days',
+        'no_high_risk': 'No high-risk customers',
         'currency': 'ETB',
       },
     };
@@ -276,6 +289,82 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       ],
                     ),
                     const SizedBox(height: 12),
+
+                    // HIGH-RISK LIST (30+ days unpaid)
+                    if (_highRiskCustomers.isNotEmpty) ...[
+                      Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: Colors.orange.shade50,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: Colors.orange.shade200),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Icon(Icons.warning_rounded, color: Colors.orange.shade700, size: 20),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    _t('high_risk_title'),
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.bold,
+                                      color: Colors.orange.shade800,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              _t('high_risk_subtitle'),
+                              style: TextStyle(fontSize: 11, color: Colors.orange.shade700),
+                            ),
+                            const SizedBox(height: 10),
+                            ..._highRiskCustomers.take(3).map((customer) => InkWell(
+                              onTap: () async {
+                                Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                    builder: (context) => CustomerDetailScreen(customer: customer),
+                                  ),
+                                ).then((_) => _loadDashboardData(silent: true));
+                              },
+                              child: Container(
+                                margin: const EdgeInsets.only(bottom: 6),
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(color: Colors.orange.shade100),
+                                ),
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        customer.name,
+                                        style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                                      ),
+                                    ),
+                                    Text(
+                                      '${customer.currentBalance.toStringAsFixed(0)} $currency',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 13,
+                                        color: Colors.orange.shade800,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            )),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                    ],
 
                     // RECENT TRANSACTIONS LIST
                     if (_recentTransactions.isEmpty)

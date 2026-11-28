@@ -155,6 +155,27 @@ class DatabaseHelper {
     return result.map((e) => Customer.fromMap(e)).toList();
   }
 
+  /// Get high-risk customers (debts untouched for 30+ days)
+  Future<List<Customer>> getHighRiskCustomers() async {
+    final db = await instance.database;
+    final thirtyDaysAgo = DateTime.now().subtract(const Duration(days: 30)).toIso8601String();
+
+    // Get customers with outstanding debt who haven't had a transaction in 30+ days
+    final result = await db.rawQuery('''
+      SELECT c.*
+      FROM customers c
+      WHERE c.current_balance > 0
+      AND NOT EXISTS (
+        SELECT 1 FROM transactions t
+        WHERE t.customer_id = c.id
+        AND t.created_at > ?
+      )
+      ORDER BY c.current_balance DESC
+    ''', [thirtyDaysAgo]);
+
+    return result.map((e) => Customer.fromMap(e)).toList();
+  }
+
   /// Add a new customer (with optional initial paper debt migration)
   Future<int> addCustomer({
     required String name,
