@@ -9,7 +9,6 @@ import 'customers_screen.dart';
 import 'give_credit_screen.dart';
 import 'record_payment_screen.dart';
 import 'settings_screen.dart';
-import 'onboarding_screen.dart';
 import 'customer_detail_screen.dart';
 
 /// PAGE 2: Main Dashboard Screen (ዋና ዳሽቦርድ)
@@ -28,6 +27,7 @@ class DashboardScreen extends StatefulWidget {
 class _DashboardScreenState extends State<DashboardScreen> {
   String _shopName = 'Beder Debter';
   String _language = 'en';
+  bool _useEthiopianCalendar = false;
 
   double _totalDebt = 0.0;
   double _todayCollected = 0.0;
@@ -51,6 +51,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
     final prefs = await SharedPreferences.getInstance();
     final shopName = prefs.getString('shop_name') ?? 'Beder Debter';
+    final useEthiopian = prefs.getBool('use_ethiopian_calendar') ?? false;
     // Default to 'en' (English)
     String language = prefs.getString('language') ?? 'en';
     // If it was still stored as 'am' from the first launch, set it to 'en'
@@ -66,6 +67,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     setState(() {
       _shopName = shopName;
       _language = language;
+      _useEthiopianCalendar = useEthiopian;
       _totalDebt = metrics['totalDebt'] as double;
       _todayCollected = metrics['todayCollected'] as double;
       _todayCredit = metrics['todayCredit'] as double;
@@ -100,6 +102,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
         'high_risk_title': 'ያልተከፈሉ ከ 30 ቀናት በላይ',
         'high_risk_subtitle': 'የእነዚህ ደንበኞች ብድር ለ30 ቀናት ካለፈ ጊዜ ወደ ኋላ ቀርቷል',
         'no_high_risk': 'ምንም የኃላፊነት የለም',
+        'nav_dashboard': 'ዋና ገጽ',
+        'nav_customers': 'ደንበኞች',
+        'nav_settings': 'ማስተካከያ',
         'currency': 'ብር',
       },
       'om': {
@@ -111,9 +116,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
         'receive_pay_btn': '+ Kaffaltii fuudhi',
         'recent_title': 'Sochii dhihoo',
         'no_transactions': 'Sochiin galmaa\'e hin jiru',
-        'high_risk_title': 'Jalqaba 30 Ji\'a Irraa Kan Hafe',
-        'high_risk_subtitle': 'Liqiin maamila kanaa 30 ji\'a irraa kan darbe',
+        'high_risk_title': 'Liqii Guyyaa 30 Ol Ture',
+        'high_risk_subtitle': 'Maamiltoonni kunniin guyyaa 30 oliif kaffaltii hin raawwanne',
         'no_high_risk': 'Jalqabaa hin jiru',
+        'nav_dashboard': 'Gabatee',
+        'nav_customers': 'Maamiltoota',
+        'nav_settings': 'Qindaa\'ina',
         'currency': 'Qr',
       },
       'en': {
@@ -128,6 +136,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
         'high_risk_title': 'Unpaid for 30+ Days',
         'high_risk_subtitle': 'These customers have not made payments in over 30 days',
         'no_high_risk': 'No high-risk customers',
+        'nav_dashboard': 'Dashboard',
+        'nav_customers': 'Customers',
+        'nav_settings': 'Settings',
         'currency': 'ETB',
       },
     };
@@ -140,15 +151,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
-          tooltip: 'Back to Shop Setup',
-          onPressed: () {
-            Navigator.of(context).pushReplacement(
-              MaterialPageRoute(builder: (context) => const OnboardingScreen()),
-            );
-          },
-        ),
+        automaticallyImplyLeading: false,
+        leading: const Icon(Icons.storefront_rounded, color: Colors.white),
         title: Text(
           _shopName,
           overflow: TextOverflow.ellipsis,
@@ -157,7 +161,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         actions: [
           TextButton.icon(
             style: TextButton.styleFrom(
-              backgroundColor: Colors.white.withOpacity(0.18),
+              backgroundColor: Colors.white.withValues(alpha: 0.18),
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
             ),
@@ -228,9 +232,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
                               ),
                             ),
                             icon: const Icon(Icons.remove_circle_outline, color: Colors.white),
-                            label: Text(
-                              _t('give_credit_btn'),
-                              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
+                            label: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                _t('give_credit_btn'),
+                                maxLines: 1,
+                                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
+                              ),
                             ),
                             onPressed: () {
                               Navigator.of(context).push(
@@ -254,9 +262,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
                               ),
                             ),
                             icon: const Icon(Icons.add_circle_outline, color: Colors.white),
-                            label: Text(
-                              _t('receive_pay_btn'),
-                              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
+                            label: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                _t('receive_pay_btn'),
+                                maxLines: 1,
+                                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
+                              ),
                             ),
                             onPressed: () {
                               Navigator.of(context).push(
@@ -405,18 +417,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ).then((_) => _loadDashboardData(silent: true));
           }
         },
-        items: const [
+        items: [
           BottomNavigationBarItem(
-            icon: Icon(Icons.dashboard_rounded),
-            label: 'Dashboard',
+            icon: const Icon(Icons.dashboard_rounded),
+            label: _t('nav_dashboard'),
           ),
           BottomNavigationBarItem(
-            icon: Icon(Icons.people_alt_rounded),
-            label: 'Customers',
+            icon: const Icon(Icons.people_alt_rounded),
+            label: _t('nav_customers'),
           ),
           BottomNavigationBarItem(
-            icon: Icon(Icons.settings_rounded),
-            label: 'Settings',
+            icon: const Icon(Icons.settings_rounded),
+            label: _t('nav_settings'),
           ),
         ],
       ),
@@ -436,7 +448,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: AppTheme.primaryNavy.withOpacity(0.25),
+            color: AppTheme.primaryNavy.withValues(alpha: 0.25),
             blurRadius: 12,
             offset: const Offset(0, 4),
           ),
@@ -445,51 +457,65 @@ class _DashboardScreenState extends State<DashboardScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                _t('total_debt_title'),
-                style: const TextStyle(
-                  color: Colors.white70,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-              GestureDetector(
-                onTap: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(builder: (context) => const CustomersScreen()),
-                  ).then((_) => _loadDashboardData(silent: true));
-                },
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.15),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(Icons.people_alt_outlined, color: Colors.white, size: 14),
-                      const SizedBox(width: 4),
-                      Text(
-                        '$_debtorsCount ${_t('debtors_suffix')}',
-                        style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
-                      ),
-                    ],
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                Text(
+                  _t('total_debt_title'),
+                  style: const TextStyle(
+                    color: Colors.white70,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
-              ),
-            ],
+                GestureDetector(
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(builder: (context) => const CustomersScreen()),
+                    ).then((_) => _loadDashboardData(silent: true));
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.15),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.people_alt_outlined, color: Colors.white, size: 14),
+                        const SizedBox(width: 4),
+                        Flexible(
+                          child: Text(
+                            '$_debtorsCount ${_t('debtors_suffix')}',
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: 12),
-          Text(
-            '${_totalDebt.toStringAsFixed(2)} $currency',
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 34,
-              fontWeight: FontWeight.w900,
-              letterSpacing: -0.5,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              '${_totalDebt.toStringAsFixed(2)} $currency',
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 34,
+                fontWeight: FontWeight.w900,
+                letterSpacing: -0.5,
+              ),
             ),
           ),
         ],
@@ -551,8 +577,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final isCredit = tx.type == 'credit';
     final amountColor = isCredit ? AppTheme.accentRed : AppTheme.accentGreen;
     final prefix = isCredit ? '+' : '-';
-    final dateStr = tx.createdAt.toIso8601String().substring(0, 10);
-    final formattedDate = DateFormatter.formatShortDate(tx.createdAt, language: _language);
+    final displayDate = DateFormatter.formatDateSync(
+      tx.createdAt,
+      _useEthiopianCalendar,
+      language: _language,
+    );
 
     return InkWell(
       borderRadius: BorderRadius.circular(12),
@@ -577,7 +606,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
         child: Row(
           children: [
             CircleAvatar(
-              backgroundColor: isCredit ? AppTheme.accentRed.withOpacity(0.1) : AppTheme.accentGreen.withOpacity(0.1),
+              backgroundColor: isCredit
+                  ? AppTheme.accentRed.withValues(alpha: 0.1)
+                  : AppTheme.accentGreen.withValues(alpha: 0.1),
               child: Icon(
                 isCredit ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded,
                 color: amountColor,
@@ -608,15 +639,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         const Text('•', style: TextStyle(color: Colors.grey, fontSize: 12)),
                         const SizedBox(width: 6),
                       ],
-                      FutureBuilder<String>(
-                        future: DateFormatter.formatDate(tx.createdAt, language: _language),
-                        builder: (context, snapshot) {
-                          final displayDate = snapshot.data ?? dateStr;
-                          return Text(
-                            displayDate,
-                            style: TextStyle(color: Colors.grey.shade500, fontSize: 11),
-                          );
-                        },
+                      Text(
+                        displayDate,
+                        style: TextStyle(color: Colors.grey.shade500, fontSize: 11),
                       ),
                     ],
                   ),

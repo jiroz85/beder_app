@@ -127,6 +127,8 @@ class _CustomersScreenState extends State<CustomersScreen> {
         'cancel_btn': 'Cancel',
         'name_required': 'Customer name is required',
         'customer_added': 'Customer added successfully!',
+        'status_debt': 'Debt',
+        'status_settled': 'Settled',
         'currency': 'ETB',
       },
       'om': {
@@ -150,6 +152,8 @@ class _CustomersScreenState extends State<CustomersScreen> {
         'cancel_btn': 'Dhiisi',
         'name_required': 'Maqaan maamilaa barbaachisaadha',
         'customer_added': 'Maamilichi milkaa\'inaan galmaa\'eera!',
+        'status_debt': 'Liqii',
+        'status_settled': 'Kaffalame',
         'currency': 'Qr',
       },
       'am': {
@@ -173,6 +177,8 @@ class _CustomersScreenState extends State<CustomersScreen> {
         'cancel_btn': 'ተመለስ',
         'name_required': 'እባክዎ የደንበኛውን ስም ያስገቡ',
         'customer_added': 'ደንበኛው በተሳካ ሁኔታ ተመዝግቧል!',
+        'status_debt': 'ዕዳ',
+        'status_settled': 'የተከፈለ',
         'currency': 'ብር',
       },
     };
@@ -293,7 +299,10 @@ class _CustomersScreenState extends State<CustomersScreen> {
                       initialDebt: initialDebt,
                     );
 
-                    Navigator.pop(ctx);
+                    if (ctx.mounted) {
+                      Navigator.pop(ctx);
+                    }
+                    if (!mounted) return;
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(content: Text(_t('customer_added')), backgroundColor: AppTheme.accentGreen),
                     );
@@ -325,7 +334,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
         actions: [
           TextButton.icon(
             style: TextButton.styleFrom(
-              backgroundColor: Colors.white.withOpacity(0.18),
+              backgroundColor: Colors.white.withValues(alpha: 0.18),
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
             ),
@@ -372,14 +381,15 @@ class _CustomersScreenState extends State<CustomersScreen> {
 
                 // FILTER CHIPS (All, Owing Only, Settled)
                 Container(
+                  width: double.infinity,
                   color: Colors.white,
                   padding: const EdgeInsets.only(left: 16, right: 16, bottom: 12),
-                  child: Row(
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
                     children: [
                       _buildFilterChip('all', _t('filter_all')),
-                      const SizedBox(width: 8),
                       _buildFilterChip('owing', _t('filter_owing')),
-                      const SizedBox(width: 8),
                       _buildFilterChip('settled', _t('filter_settled')),
                     ],
                   ),
@@ -408,7 +418,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
                             physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
                             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
                             itemCount: _filteredCustomers.length,
-                            separatorBuilder: (_, __) => const SizedBox(height: 10),
+                            separatorBuilder: (_, _) => const SizedBox(height: 10),
                             itemBuilder: (context, index) {
                               final customer = _filteredCustomers[index];
                               return _buildCustomerCard(customer, currency);
@@ -456,7 +466,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
         border: Border.all(color: AppTheme.cardBorder),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.02),
+            color: Colors.black.withValues(alpha: 0.02),
             blurRadius: 4,
             offset: const Offset(0, 2),
           ),
@@ -466,7 +476,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         leading: CircleAvatar(
           radius: 22,
-          backgroundColor: hasDebt ? AppTheme.accentRed.withOpacity(0.12) : Colors.grey.shade200,
+          backgroundColor: hasDebt ? AppTheme.accentRed.withValues(alpha: 0.12) : Colors.grey.shade200,
           child: Text(
             initials,
             style: TextStyle(
@@ -514,7 +524,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
               ),
             ),
             Text(
-              hasDebt ? 'Liqii / Debt' : 'Settled',
+              hasDebt ? _t('status_debt') : _t('status_settled'),
               style: TextStyle(
                 fontSize: 11,
                 color: hasDebt ? AppTheme.accentRed : AppTheme.accentGreen,

@@ -73,7 +73,9 @@ class _GiveCreditScreenState extends State<GiveCreditScreen> {
   void _addQuickAmount(double value) {
     final current = double.tryParse(_amountController.text.trim()) ?? 0.0;
     final updated = current + value;
-    _amountController.text = updated.toStringAsFixed(0);
+    _amountController.text = updated == updated.roundToDouble()
+        ? updated.toStringAsFixed(0)
+        : updated.toStringAsFixed(2);
   }
 
   void _addQuickItem(String item) {
@@ -92,41 +94,44 @@ class _GiveCreditScreenState extends State<GiveCreditScreen> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Add New Customer', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
+        title: Text(_t('quick_add_title'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             TextField(
               controller: nameCtrl,
-              decoration: const InputDecoration(hintText: 'Customer Full Name *'),
+              decoration: InputDecoration(hintText: _t('quick_add_name_hint')),
               textInputAction: TextInputAction.next,
             ),
             const SizedBox(height: 12),
             TextField(
               controller: phoneCtrl,
               keyboardType: TextInputType.phone,
-              decoration: const InputDecoration(hintText: 'Phone Number (Optional)'),
+              decoration: InputDecoration(hintText: _t('quick_add_phone_hint')),
               textInputAction: TextInputAction.done,
             ),
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_t('cancel_btn'))),
           ElevatedButton(
             onPressed: () async {
               final name = nameCtrl.text.trim();
               if (name.isNotEmpty) {
                 final phone = phoneCtrl.text.trim().isEmpty ? null : phoneCtrl.text.trim();
                 final newId = await DatabaseHelper.instance.addCustomer(name: name, phone: phone);
-                Navigator.pop(ctx);
-                await _loadData();
+                if (ctx.mounted) {
+                  Navigator.pop(ctx);
+                }
+                await _loadData(silent: true);
+                if (!mounted || _customers.isEmpty) return;
                 final newCustomer = _customers.firstWhere((c) => c.id == newId, orElse: () => _customers.first);
                 setState(() {
                   _selectedCustomer = newCustomer;
                 });
               }
             },
-            child: const Text('Save'),
+            child: Text(_t('save_short_btn')),
           ),
         ],
       ),
@@ -194,6 +199,11 @@ class _GiveCreditScreenState extends State<GiveCreditScreen> {
         'enter_valid_amount_err': 'Please enter a valid credit amount',
         'credit_saved_success': 'Credit recorded successfully',
         'add_new_customer': '+ New Customer',
+        'quick_add_title': 'Add New Customer',
+        'quick_add_name_hint': 'Customer Full Name *',
+        'quick_add_phone_hint': 'Phone Number (Optional)',
+        'cancel_btn': 'Cancel',
+        'save_short_btn': 'Save',
         'currency': 'ETB',
       },
       'om': {
@@ -220,6 +230,11 @@ class _GiveCreditScreenState extends State<GiveCreditScreen> {
         'enter_valid_amount_err': 'Hamma liqii sirrii galchaa',
         'credit_saved_success': 'Liqiin milkaa\'inaan galmaa\'eera',
         'add_new_customer': '+ Maamila Haaraa',
+        'quick_add_title': 'Maamila Haaraa Dabali',
+        'quick_add_name_hint': 'Maqaa Guutuu Maamilaa *',
+        'quick_add_phone_hint': 'Lakk Bilbilaa (Dirqama Miti)',
+        'cancel_btn': 'Dhiisi',
+        'save_short_btn': 'Galchi',
         'currency': 'Qr',
       },
       'am': {
@@ -246,6 +261,11 @@ class _GiveCreditScreenState extends State<GiveCreditScreen> {
         'enter_valid_amount_err': 'እባክዎ ትክክለኛ የብር መጠን ያስገቡ',
         'credit_saved_success': 'ብድሩ በተሳካ ሁኔታ ተመዝግቧል',
         'add_new_customer': '+ አዲስ ደንበኛ',
+        'quick_add_title': 'አዲስ ደንበኛ መዝግብ',
+        'quick_add_name_hint': 'የደንበኛው ሙሉ ስም *',
+        'quick_add_phone_hint': 'ስልክ ቁጥር (አስገዳጅ አይደለም)',
+        'cancel_btn': 'ተመለስ',
+        'save_short_btn': 'መዝግብ',
         'currency': 'ብር',
       },
     };
@@ -337,10 +357,14 @@ class _GiveCreditScreenState extends State<GiveCreditScreen> {
                                   child: Row(
                                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                     children: [
-                                      Text(
-                                        c.name,
-                                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                                      Expanded(
+                                        child: Text(
+                                          c.name,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                                        ),
                                       ),
+                                      const SizedBox(width: 8),
                                       Text(
                                         '${c.currentBalance.toStringAsFixed(0)} $currency',
                                         style: const TextStyle(

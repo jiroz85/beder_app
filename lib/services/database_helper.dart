@@ -24,6 +24,10 @@ class DatabaseHelper {
     return await openDatabase(
       path,
       version: 1,
+      onConfigure: (db) async {
+        // Ensure ON DELETE CASCADE is enforced for customer deletions
+        await db.execute('PRAGMA foreign_keys = ON');
+      },
       onCreate: _createDB,
       onOpen: (db) async {
         // High-performance B-tree indexes for instant querying with zero lag
@@ -32,7 +36,7 @@ class DatabaseHelper {
         await db.execute('CREATE INDEX IF NOT EXISTS idx_txn_type ON transactions(type);');
         await db.execute('CREATE INDEX IF NOT EXISTS idx_cust_bal ON customers(current_balance);');
 
-        // Completely clean out sample demo customers
+        // Clean out legacy sample demo customers if present
         await db.delete('transactions', where: "customer_name IN ('አበበ ከበደ', 'ወ/ሮ አልማዝ')");
         await db.delete('customers', where: "name IN ('አበበ ከበደ', 'ወ/ሮ አልማዝ')");
       },
@@ -81,9 +85,9 @@ class DatabaseHelper {
       db.query('transactions', orderBy: 'created_at DESC', limit: 8),
     ]);
 
-    final custStats = (results[0] as List<Map<String, Object?>>).first;
-    final txnStats = (results[1] as List<Map<String, Object?>>).first;
-    final recentList = (results[2] as List<Map<String, Object?>>).map((e) => TransactionRecord.fromMap(e)).toList();
+    final custStats = results[0].first;
+    final txnStats = results[1].first;
+    final recentList = results[2].map((e) => TransactionRecord.fromMap(e)).toList();
 
     return {
       'totalDebt': (custStats['total'] as num?)?.toDouble() ?? 0.0,
@@ -137,6 +141,13 @@ class DatabaseHelper {
     return Sqflite.firstIntValue(result) ?? 0;
   }
 
+  /// Total count of all recorded transactions
+  Future<int> getTransactionCount() async {
+    final db = await instance.database;
+    final result = await db.rawQuery('SELECT COUNT(*) as count FROM transactions');
+    return Sqflite.firstIntValue(result) ?? 0;
+  }
+
   /// Get recent transactions for the dashboard feed
   Future<List<TransactionRecord>> getRecentTransactions({int limit = 10}) async {
     final db = await instance.database;
@@ -144,6 +155,16 @@ class DatabaseHelper {
       'transactions',
       orderBy: 'created_at DESC',
       limit: limit,
+    );
+    return result.map((e) => TransactionRecord.fromMap(e)).toList();
+  }
+
+  /// Get all transactions (used for full backups)
+  Future<List<TransactionRecord>> getAllTransactions() async {
+    final db = await instance.database;
+    final result = await db.query(
+      'transactions',
+      orderBy: 'created_at DESC',
     );
     return result.map((e) => TransactionRecord.fromMap(e)).toList();
   }
@@ -186,34 +207,39 @@ class DatabaseHelper {
     final db = await instance.database;
     final now = DateTime.now();
 
-    final customerId = await db.insert('customers', {
-      'name': name,
-      'phone': phone,
-      'nickname': nickname,
-      'current_balance': initialDebt,
-      'created_at': now.toIso8601String(),
-    });
-
-    // If migrating an existing debt from paper, record an initial credit transaction
-    if (initialDebt > 0) {
-      await db.insert('transactions', {
-        'customer_id': customerId,
-        'customer_name': name,
-        'type': 'credit',
-        'amount': initialDebt,
-        'note': 'Initial Debt / Liqii Duraanii',
-        'payment_method': 'cash',
+    return await db.transaction((txn) async {
+      final customerId = await txn.insert('customers', {
+        'name': name,
+        'phone': phone,
+        'nickname': nickname,
+        'current_balance': initialDebt,
         'created_at': now.toIso8601String(),
       });
-    }
 
-    return customerId;
+      // If migrating an existing debt from paper, record an initial credit transaction
+      if (initialDebt > 0) {
+        await txn.insert('transactions', {
+          'customer_id': customerId,
+          'customer_name': name,
+          'type': 'credit',
+          'amount': initialDebt,
+          'note': 'Initial Debt / Liqii Duraanii',
+          'payment_method': 'cash',
+          'created_at': now.toIso8601String(),
+        });
+      }
+
+      return customerId;
+    });
   }
 
-  /// Delete customer
+  /// Delete customer (and cascading transactions)
   Future<int> deleteCustomer(int id) async {
     final db = await instance.database;
-    return await db.delete('customers', where: 'id = ?', whereArgs: [id]);
+    return await db.transaction((txn) async {
+      await txn.delete('transactions', where: 'customer_id = ?', whereArgs: [id]);
+      return await txn.delete('customers', where: 'id = ?', whereArgs: [id]);
+    });
   }
 
   /// Record a new Credit transaction (adds to customer's balance)
@@ -284,8 +310,10 @@ class DatabaseHelper {
   /// Delete all data for fresh reset
   Future<void> resetDatabase() async {
     final db = await instance.database;
-    await db.delete('transactions');
-    await db.delete('customers');
+    await db.transaction((txn) async {
+      await txn.delete('transactions');
+      await txn.delete('customers');
+    });
   }
 
   /// Get all transactions for a specific customer

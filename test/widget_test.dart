@@ -1,30 +1,117 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:beder_app/main.dart';
+import 'package:beder_app/screens/onboarding_screen.dart';
+import 'package:beder_app/screens/pin_lock_screen.dart';
+import 'package:beder_app/services/amharic_normalizer.dart';
+import 'package:beder_app/services/date_formatter.dart';
+import 'package:beder_app/services/ethiopian_calendar.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  group('AmharicNormalizer', () {
+    test('normalizes interchangeable Fidel characters across all vowel orders', () {
+      expect(AmharicNormalizer.fuzzyMatch('አበበ', 'ዐበበ'), isTrue);
+      expect(AmharicNormalizer.fuzzyMatch('ሁሉ', 'ሑሉ'), isTrue);
+      expect(AmharicNormalizer.fuzzyMatch('ኃይል', 'ሀይል'), isTrue);
+      expect(AmharicNormalizer.fuzzyMatch('ኃይል', 'ሃይል'), isTrue);
+      expect(AmharicNormalizer.fuzzyMatch('ሥራ', 'ስራ'), isTrue);
+      expect(AmharicNormalizer.fuzzyMatch('ዓለም', 'አለም'), isTrue);
+      expect(AmharicNormalizer.fuzzyMatch('ፅሁፍ', 'ጽሑፍ'), isTrue);
+      expect(AmharicNormalizer.fuzzyMatch('ሰላም', 'ሳላም'), isFalse);
+    });
+  });
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+  group('EthiopianCalendar', () {
+    test('converts Gregorian dates around Pagume and New Year accurately', () {
+      // 2015 E.C. was an Ethiopian leap year (2015 % 4 == 3 -> Pagume has 6 days)
+      expect(EthiopianCalendar.toEthiopian(DateTime(2023, 9, 11)), [13, 6, 2015]);
+      expect(EthiopianCalendar.toEthiopian(DateTime(2023, 9, 12)), [1, 1, 2016]);
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+      // 2016 E.C. was a common Ethiopian year (Pagume has 5 days)
+      expect(EthiopianCalendar.toEthiopian(DateTime(2024, 9, 10)), [13, 5, 2016]);
+      expect(EthiopianCalendar.toEthiopian(DateTime(2024, 9, 11)), [1, 1, 2017]);
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+      // December 7, 2026 G.C. == Hidar 28, 2019 E.C.
+      expect(EthiopianCalendar.toEthiopian(DateTime(2026, 12, 7)), [3, 28, 2019]);
+    });
+
+    test('round-trips from Ethiopian to Gregorian accurately', () {
+      final dates = [
+        DateTime(2023, 9, 11),
+        DateTime(2023, 9, 12),
+        DateTime(2024, 9, 10),
+        DateTime(2024, 9, 11),
+        DateTime(2026, 12, 7),
+        DateTime(2027, 9, 11),
+        DateTime(2027, 9, 12),
+      ];
+
+      for (final gDate in dates) {
+        final eth = EthiopianCalendar.toEthiopian(gDate);
+        final roundTrip = EthiopianCalendar.fromEthiopian(eth[0], eth[1], eth[2]);
+        expect(roundTrip, gDate);
+      }
+    });
+
+    test('formats short dates safely for all languages including 2-char Amharic months', () {
+      // Tir 1, 2018 E.C. (Amharic month 'ጥር' has length 2)
+      final tirDate = EthiopianCalendar.fromEthiopian(5, 1, 2018);
+      expect(
+        DateFormatter.formatShortDateSync(tirDate, true, language: 'am'),
+        '1 ጥር 2018',
+      );
+      expect(
+        DateFormatter.formatShortDateSync(tirDate, true, language: 'en'),
+        'Tir 1, 2018',
+      );
+      expect(
+        DateFormatter.formatShortDateSync(tirDate, true, language: 'om'),
+        '1 Amajjii 2018',
+      );
+    });
+  });
+
+  group('BederApp startup routing', () {
+    testWidgets('shows OnboardingScreen when not onboarded', (WidgetTester tester) async {
+      SharedPreferences.setMockInitialValues({});
+      await tester.pumpWidget(const BederApp(
+        isOnboarded: false,
+        pinEnabled: false,
+        shopName: 'Beder Debter',
+      ));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(OnboardingScreen), findsOneWidget);
+      expect(find.text('Beder Debter'), findsOneWidget);
+    });
+
+    testWidgets('shows PinLockScreen when onboarded with PIN enabled', (WidgetTester tester) async {
+      SharedPreferences.setMockInitialValues({
+        'is_onboarded': true,
+        'pin_enabled': true,
+        'pin_code': '4321',
+        'shop_name': 'Abebe Kiosk',
+        'language': 'en',
+      });
+
+      await tester.pumpWidget(const BederApp(
+        isOnboarded: true,
+        pinEnabled: true,
+        shopName: 'Abebe Kiosk',
+      ));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(PinLockScreen), findsOneWidget);
+      expect(find.text('Abebe Kiosk'), findsOneWidget);
+      expect(find.text('Enter 4-Digit Security PIN'), findsOneWidget);
+
+      // Tap wrong PIN '1111' -> shows error message
+      for (int i = 0; i < 4; i++) {
+        await tester.tap(find.text('1'));
+      }
+      await tester.pump();
+      expect(find.text('Incorrect PIN. Please try again.'), findsOneWidget);
+    });
   });
 }

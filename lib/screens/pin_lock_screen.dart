@@ -15,6 +15,7 @@ class _PinLockScreenState extends State<PinLockScreen> {
   String _enteredPin = '';
   String _actualPin = '';
   String _shopName = 'Beder Debter';
+  String _language = 'en';
   String _errorMsg = '';
 
   @override
@@ -25,10 +26,31 @@ class _PinLockScreenState extends State<PinLockScreen> {
 
   Future<void> _loadPin() async {
     final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    final lang = prefs.getString('language') ?? 'en';
     setState(() {
       _actualPin = prefs.getString('pin_code') ?? '1234';
       _shopName = prefs.getString('shop_name') ?? 'Beder Debter';
+      _language = (lang == 'am' || lang == 'om') ? lang : 'en';
     });
+  }
+
+  String _t(String key) {
+    const dict = {
+      'en': {
+        'prompt': 'Enter 4-Digit Security PIN',
+        'incorrect': 'Incorrect PIN. Please try again.',
+      },
+      'om': {
+        'prompt': 'Koodii PIN Nageenyaa Digit 4 Galchaa',
+        'incorrect': 'Koodiin dogoggora. Irra deebi\'ii yaali.',
+      },
+      'am': {
+        'prompt': 'ባለ 4-አሃዝ የደህንነት ፒን ያስገቡ',
+        'incorrect': 'የተሳሳተ ፒን ነው። እባክዎ እንደገና ይሞክሩ።',
+      },
+    };
+    return dict[_language]?[key] ?? key;
   }
 
   void _onNumberTap(String number) {
@@ -61,7 +83,7 @@ class _PinLockScreenState extends State<PinLockScreen> {
     } else {
       setState(() {
         _enteredPin = '';
-        _errorMsg = 'Incorrect PIN. Try again. / Koodiin dogoggora.';
+        _errorMsg = _t('incorrect');
       });
     }
   }
@@ -70,58 +92,83 @@ class _PinLockScreenState extends State<PinLockScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 20.0),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Spacer(),
-              const Icon(Icons.lock_rounded, size: 64, color: AppTheme.primaryNavy),
-              const SizedBox(height: 16),
-              Text(
-                _shopName,
-                style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: AppTheme.primaryNavy),
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'Enter 4-Digit Security PIN\nKoodii PIN Nageenyaa Galchaa',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 14, color: Colors.grey),
-              ),
-              const SizedBox(height: 30),
-
-              // PIN Indicator Dots
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: List.generate(4, (index) {
-                  final filled = index < _enteredPin.length;
-                  return Container(
-                    margin: const EdgeInsets.symmetric(horizontal: 10),
-                    width: 18,
-                    height: 18,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: filled ? AppTheme.primaryNavy : Colors.grey.shade300,
-                    ),
-                  );
-                }),
-              ),
-              const SizedBox(height: 16),
-
-              if (_errorMsg.isNotEmpty)
-                Text(
-                  _errorMsg,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: AppTheme.accentRed, fontWeight: FontWeight.bold, fontSize: 13),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            return SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 20.0),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight: (constraints.maxHeight - 40).clamp(0.0, double.infinity),
                 ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Column(
+                      children: [
+                        const SizedBox(height: 12),
+                        const Icon(Icons.lock_rounded, size: 56, color: AppTheme.primaryNavy),
+                        const SizedBox(height: 12),
+                        Text(
+                          _shopName,
+                          style: const TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.bold,
+                            color: AppTheme.primaryNavy,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          _t('prompt'),
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(fontSize: 14, color: Colors.grey),
+                        ),
+                        const SizedBox(height: 24),
 
-              const Spacer(),
+                        // PIN Indicator Dots
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: List.generate(4, (index) {
+                            final filled = index < _enteredPin.length;
+                            return Container(
+                              margin: const EdgeInsets.symmetric(horizontal: 10),
+                              width: 18,
+                              height: 18,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: filled ? AppTheme.primaryNavy : Colors.grey.shade300,
+                              ),
+                            );
+                          }),
+                        ),
+                        const SizedBox(height: 12),
 
-              // Custom Keypad
-              _buildKeypad(),
-              const SizedBox(height: 20),
-            ],
-          ),
+                        if (_errorMsg.isNotEmpty)
+                          Text(
+                            _errorMsg,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              color: AppTheme.accentRed,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 13,
+                            ),
+                          ),
+                      ],
+                    ),
+
+                    const SizedBox(height: 20),
+
+                    // Custom Keypad
+                    Column(
+                      children: [
+                        _buildKeypad(),
+                        const SizedBox(height: 12),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
         ),
       ),
     );

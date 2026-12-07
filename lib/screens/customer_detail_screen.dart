@@ -33,6 +33,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
   String _shopName = 'Beder Debter';
   String _telebirrAccount = '';
   String _cbeAccount = '';
+  bool _useEthiopianCalendar = false;
 
   @override
   void initState() {
@@ -50,6 +51,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
     final shop = prefs.getString('shop_name') ?? 'Beder Debter';
     final telebirr = prefs.getString('telebirr_account') ?? '';
     final cbe = prefs.getString('cbe_account') ?? '';
+    final useEthCal = prefs.getBool('use_ethiopian_calendar') ?? false;
 
     // Parallel fetch for instant loading
     final results = await Future.wait([
@@ -66,6 +68,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
       _shopName = shop;
       _telebirrAccount = telebirr;
       _cbeAccount = cbe;
+      _useEthiopianCalendar = useEthCal;
       if (freshCustomer != null) _customer = freshCustomer;
       _transactions = txns;
       _isLoading = false;
@@ -86,14 +89,16 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
     final uri = Uri.parse('sms:$phoneClean?body=${Uri.encodeComponent(message)}');
 
     try {
-      if (await canLaunchUrl(uri)) {
-        await launchUrl(uri);
-      } else {
-        await launchUrl(uri, mode: LaunchMode.externalApplication);
+      final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (!launched && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(_t('sms_error')), backgroundColor: AppTheme.accentRed),
+        );
       }
     } catch (e) {
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not launch SMS app: $e'), backgroundColor: AppTheme.accentRed),
+        SnackBar(content: Text('${_t('sms_error')}: $e'), backgroundColor: AppTheme.accentRed),
       );
     }
   }
@@ -105,15 +110,17 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
 
     try {
       if (await canLaunchUrl(uri)) {
-        await launchUrl(uri);
+        await launchUrl(uri, mode: LaunchMode.externalApplication);
       } else {
+        if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Telegram app not installed'), backgroundColor: AppTheme.accentRed),
+          SnackBar(content: Text(_t('telegram_not_installed')), backgroundColor: AppTheme.accentRed),
         );
       }
     } catch (e) {
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not launch Telegram: $e'), backgroundColor: AppTheme.accentRed),
+        SnackBar(content: Text('${_t('telegram_error')}: $e'), backgroundColor: AppTheme.accentRed),
       );
     }
   }
@@ -128,20 +135,26 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
     }
 
     final message = _buildReminderMessage();
-    final phoneClean = _customer.phone!.replaceAll(' ', '').replaceAll('-', '');
+    String phoneClean = _customer.phone!.replaceAll(RegExp(r'[\s\-\+]'), '');
+    // Convert Ethiopian local 09.../07... numbers to 251... for wa.me links
+    if (phoneClean.startsWith('0') && phoneClean.length == 10) {
+      phoneClean = '251${phoneClean.substring(1)}';
+    }
     final uri = Uri.parse('https://wa.me/$phoneClean?text=${Uri.encodeComponent(message)}');
 
     try {
       if (await canLaunchUrl(uri)) {
-        await launchUrl(uri);
+        await launchUrl(uri, mode: LaunchMode.externalApplication);
       } else {
+        if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('WhatsApp not installed'), backgroundColor: AppTheme.accentRed),
+          SnackBar(content: Text(_t('whatsapp_not_installed')), backgroundColor: AppTheme.accentRed),
         );
       }
     } catch (e) {
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not launch WhatsApp: $e'), backgroundColor: AppTheme.accentRed),
+        SnackBar(content: Text('${_t('whatsapp_error')}: $e'), backgroundColor: AppTheme.accentRed),
       );
     }
   }
@@ -155,9 +168,10 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
       return;
     }
 
-    final uri = Uri.parse('tel:${_customer.phone}');
+    final phoneClean = _customer.phone!.replaceAll(' ', '').replaceAll('-', '');
+    final uri = Uri.parse('tel:$phoneClean');
     if (await canLaunchUrl(uri)) {
-      await launchUrl(uri);
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
     }
   }
 
@@ -200,6 +214,13 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
         'delete_confirm_msg': 'Are you sure you want to delete this customer and their transactions?',
         'delete_btn': 'Delete',
         'cancel_btn': 'Cancel',
+        'sms_error': 'Could not open SMS app',
+        'telegram_not_installed': 'Telegram app is not installed',
+        'telegram_error': 'Could not open Telegram',
+        'whatsapp_not_installed': 'WhatsApp is not installed',
+        'whatsapp_error': 'Could not open WhatsApp',
+        'credit_label': 'Credit',
+        'payment_label': 'Payment',
         'currency': 'ETB',
       },
       'om': {
@@ -219,6 +240,13 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
         'delete_confirm_msg': 'Maamila kana fi seenaa isaa hunda haquu barbaadduu?',
         'delete_btn': 'Haqi',
         'cancel_btn': 'Dhiisi',
+        'sms_error': 'Appii SMS banuun hin danda\'amne',
+        'telegram_not_installed': 'Appiin Telegram hin fe\'amne',
+        'telegram_error': 'Telegram banuun hin danda\'amne',
+        'whatsapp_not_installed': 'Appiin WhatsApp hin fe\'amne',
+        'whatsapp_error': 'WhatsApp banuun hin danda\'amne',
+        'credit_label': 'Liqii',
+        'payment_label': 'Kaffaltii',
         'currency': 'Qr',
       },
       'am': {
@@ -238,6 +266,13 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
         'delete_confirm_msg': 'ይህን ደንበኛ እና ሙሉ የሂሳብ ታሪኩን መሰረዝ ይፈልጋሉ?',
         'delete_btn': 'ሰርዝ',
         'cancel_btn': 'ተመለስ',
+        'sms_error': 'የSMS መላኪያ አፑን መክፈት አልተቻለም',
+        'telegram_not_installed': 'Telegram አፕ አልተጫነም',
+        'telegram_error': 'Telegram መክፈት አልተቻለም',
+        'whatsapp_not_installed': 'WhatsApp አፕ አልተጫነም',
+        'whatsapp_error': 'WhatsApp መክፈት አልተቻለም',
+        'credit_label': 'ብድር',
+        'payment_label': 'ክፍያ',
         'currency': 'ብር',
       },
     };
@@ -259,7 +294,10 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
             style: ElevatedButton.styleFrom(backgroundColor: AppTheme.accentRed),
             onPressed: () async {
               await DatabaseHelper.instance.deleteCustomer(_customer.id!);
-              Navigator.pop(ctx);
+              if (ctx.mounted) {
+                Navigator.pop(ctx);
+              }
+              if (!mounted) return;
               Navigator.pop(context, true); // Return to Customers list
             },
             child: Text(_t('delete_btn')),
@@ -304,7 +342,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
                         border: Border.all(color: AppTheme.cardBorder),
                         boxShadow: [
                           BoxShadow(
-                            color: Colors.black.withOpacity(0.03),
+                            color: Colors.black.withValues(alpha: 0.03),
                             blurRadius: 8,
                             offset: const Offset(0, 3),
                           ),
@@ -314,7 +352,9 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
                         children: [
                           CircleAvatar(
                             radius: 28,
-                            backgroundColor: hasDebt ? AppTheme.accentRed.withOpacity(0.12) : AppTheme.accentGreen.withOpacity(0.12),
+                            backgroundColor: hasDebt
+                                ? AppTheme.accentRed.withValues(alpha: 0.12)
+                                : AppTheme.accentGreen.withValues(alpha: 0.12),
                             child: Text(
                               _customer.name.isNotEmpty ? _customer.name.substring(0, 1).toUpperCase() : '?',
                               style: TextStyle(
@@ -372,14 +412,16 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
 
                           // PHONE & CALL BUTTON
                           if (_customer.phone != null && _customer.phone!.isNotEmpty)
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
+                            Wrap(
+                              alignment: WrapAlignment.center,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              spacing: 12,
+                              runSpacing: 8,
                               children: [
                                 Text(
                                   _customer.phone!,
                                   style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
                                 ),
-                                const SizedBox(width: 12),
                                 OutlinedButton.icon(
                                   style: OutlinedButton.styleFrom(
                                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -531,8 +573,11 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
                         final isCredit = tx.type == 'credit';
                         final color = isCredit ? AppTheme.accentRed : AppTheme.accentGreen;
                         final prefix = isCredit ? '+' : '-';
-                        final dateStr = tx.createdAt.toIso8601String().substring(0, 10);
-                        final formattedDate = DateFormatter.formatShortDate(tx.createdAt, language: _language);
+                        final displayDate = DateFormatter.formatDateSync(
+                          tx.createdAt,
+                          _useEthiopianCalendar,
+                          language: _language,
+                        );
 
                         return Container(
                           margin: const EdgeInsets.only(bottom: 10),
@@ -546,7 +591,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
                             children: [
                               CircleAvatar(
                                 radius: 18,
-                                backgroundColor: color.withOpacity(0.12),
+                                backgroundColor: color.withValues(alpha: 0.12),
                                 child: Icon(
                                   isCredit ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded,
                                   color: color,
@@ -559,18 +604,12 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      tx.note ?? (isCredit ? 'Credit' : 'Payment (${tx.paymentMethod.toUpperCase()})'),
+                                      tx.note ?? (isCredit ? _t('credit_label') : '${_t('payment_label')} (${tx.paymentMethod.toUpperCase()})'),
                                       style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
                                     ),
-                                    FutureBuilder<String>(
-                                      future: DateFormatter.formatDate(tx.createdAt, language: _language),
-                                      builder: (context, snapshot) {
-                                        final displayDate = snapshot.data ?? dateStr;
-                                        return Text(
-                                          displayDate,
-                                          style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
-                                        );
-                                      },
+                                    Text(
+                                      displayDate,
+                                      style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
                                     ),
                                   ],
                                 ),

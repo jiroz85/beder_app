@@ -8,16 +8,15 @@ class DateFormatter {
   static Future<String> formatDate(DateTime date, {String language = 'en'}) async {
     final prefs = await SharedPreferences.getInstance();
     final useEthiopian = prefs.getBool('use_ethiopian_calendar') ?? false;
-    
-    if (useEthiopian) {
-      return EthiopianCalendar.formatEthiopian(date, language: language);
-    } else {
-      return EthiopianCalendar.formatGregorian(date, language: language);
-    }
+    return formatDateSync(date, useEthiopian, language: language);
   }
 
   /// Format a date synchronously (use when you already know the preference)
-  static String formatDateSync(DateTime date, bool useEthiopian, {String language = 'en'}) {
+  static String formatDateSync(
+    DateTime date,
+    bool useEthiopian, {
+    String language = 'en',
+  }) {
     if (useEthiopian) {
       return EthiopianCalendar.formatEthiopian(date, language: language);
     } else {
@@ -29,26 +28,46 @@ class DateFormatter {
   static Future<String> formatShortDate(DateTime date, {String language = 'en'}) async {
     final prefs = await SharedPreferences.getInstance();
     final useEthiopian = prefs.getBool('use_ethiopian_calendar') ?? false;
-    
+    return formatShortDateSync(date, useEthiopian, language: language);
+  }
+
+  /// Synchronous short date format
+  static String formatShortDateSync(
+    DateTime date,
+    bool useEthiopian, {
+    String language = 'en',
+  }) {
     if (useEthiopian) {
       final ethiopian = EthiopianCalendar.toEthiopian(date);
       final month = ethiopian[0];
       final day = ethiopian[1];
       final year = ethiopian[2];
-      
-      final monthNames = language == 'am' ? EthiopianCalendar.amharicMonths : 
-                         language == 'om' ? EthiopianCalendar.oromoMonths : 
-                         EthiopianCalendar.englishMonths;
-      
-      return '${monthNames[month - 1].substring(0, 3)} $day, $year';
+
+      final monthNames = language == 'am'
+          ? EthiopianCalendar.amharicMonths
+          : language == 'om'
+              ? EthiopianCalendar.oromoMonths
+              : EthiopianCalendar.englishMonths;
+
+      final monthName = monthNames[month - 1];
+      if (language == 'en') {
+        final abbr = monthName.length > 3 ? monthName.substring(0, 3) : monthName;
+        return '$abbr $day, $year';
+      }
+      return '$day $monthName $year';
     } else {
-      final monthNames = language == 'am' ? 
-        ['ጥር', 'የካቲት', 'መጋቢት', 'ሚያዝያ', 'ግንቦት', 'ሰኔ', 'ሐምሌ', 'ነሐሴ', 'መስከረም', 'ጥቅምት', 'ኅዳር', 'ታኅሣሥ'] :
-        language == 'om' ?
-        ['Amajjii', 'Guraandhala', 'Bitooteessa', 'Elba', 'Waxabajjii', 'Caamsaa', 'Waxabajjii', 'Bitootessa', 'Fulbaana', 'Onkololeessa', 'Sadaasa', 'Muddee'] :
-        ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-      
-      return '${monthNames[date.month - 1]} ${date.day}, ${date.year}';
+      final monthNames = language == 'am'
+          ? EthiopianCalendar.gregorianAmharicMonths
+          : language == 'om'
+              ? EthiopianCalendar.gregorianOromoMonths
+              : EthiopianCalendar.gregorianEnglishMonths;
+
+      final monthName = monthNames[date.month - 1];
+      if (language == 'en') {
+        final abbr = monthName.length > 3 ? monthName.substring(0, 3) : monthName;
+        return '$abbr ${date.day}, ${date.year}';
+      }
+      return '$monthName ${date.day}, ${date.year}';
     }
   }
 

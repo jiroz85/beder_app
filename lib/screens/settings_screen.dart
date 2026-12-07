@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:path_provider/path_provider.dart';
 import '../models/customer.dart';
-import '../models/transaction_record.dart';
 import '../services/database_helper.dart';
 import '../theme/app_theme.dart';
 import 'onboarding_screen.dart';
@@ -64,11 +63,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
     // Parallel fetch for instant loading
     final results = await Future.wait([
       DatabaseHelper.instance.getAllCustomers(),
-      DatabaseHelper.instance.getRecentTransactions(limit: 500),
+      DatabaseHelper.instance.getTransactionCount(),
     ]);
 
     final customers = results[0] as List<Customer>;
-    final txns = results[1] as List<TransactionRecord>;
+    final txnCount = results[1] as int;
 
     if (_shopNameCtrl.text.isEmpty) _shopNameCtrl.text = shopName;
     if (_ownerNameCtrl.text.isEmpty) _ownerNameCtrl.text = ownerName;
@@ -82,7 +81,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _pinCode = pin;
       _useEthiopianCalendar = useEthCal;
       _customerCount = customers.length;
-      _transactionCount = txns.length;
+      _transactionCount = txnCount;
       _isLoading = false;
     });
   }
@@ -91,7 +90,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('shop_name', _shopNameCtrl.text.trim());
     await prefs.setString('owner_name', _ownerNameCtrl.text.trim());
-    await prefs.setString('owner_phone', _telebirrCtrl.text.trim());
+    if ((prefs.getString('owner_phone') ?? '').isEmpty && _telebirrCtrl.text.trim().isNotEmpty) {
+      await prefs.setString('owner_phone', _telebirrCtrl.text.trim());
+    }
     await prefs.setString('telebirr_account', _telebirrCtrl.text.trim());
     await prefs.setString('cbe_account', _cbeCtrl.text.trim());
 
@@ -113,7 +114,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _exportBackupFile() async {
     try {
       final customers = await DatabaseHelper.instance.getAllCustomers();
-      final txns = await DatabaseHelper.instance.getRecentTransactions(limit: 5000);
+      final txns = await DatabaseHelper.instance.getAllTransactions();
 
       final backupData = {
         'version': '1.0',
@@ -135,27 +136,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
         context: context,
         builder: (ctx) => AlertDialog(
           title: Row(
-            children: const [
-              Icon(Icons.check_circle_rounded, color: AppTheme.accentGreen),
-              SizedBox(width: 8),
-              Text('Backup Created'),
+            children: [
+              const Icon(Icons.check_circle_rounded, color: AppTheme.accentGreen),
+              const SizedBox(width: 8),
+              Flexible(child: Text(_t('backup_created'))),
             ],
           ),
           content: Text(
-            'Your ledger is safely backed up on your phone:\n\n📁 Location:\n${file.path}\n\nTotal Customers: ${customers.length}\nTotal Records: ${txns.length}',
+            '${_t('backup_saved_msg')}\n\n📁 ${_t('location_label')}:\n${file.path}\n\n${_t('customers_label')}: ${customers.length}\n${_t('transactions_label')}: ${txns.length}',
             style: const TextStyle(fontSize: 13),
           ),
           actions: [
             ElevatedButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('OK'),
+              child: Text(_t('ok_btn')),
             ),
           ],
         ),
       );
     } catch (e) {
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Backup error: $e'), backgroundColor: AppTheme.accentRed),
+        SnackBar(content: Text('${_t('backup_error')}: $e'), backgroundColor: AppTheme.accentRed),
       );
     }
   }
@@ -180,15 +182,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
           TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_t('cancel_btn'))),
           ElevatedButton(
             onPressed: () async {
-              if (pinCtrl.text.trim().length == 4) {
+              final enteredPin = pinCtrl.text.trim();
+              if (enteredPin.length == 4) {
                 final prefs = await SharedPreferences.getInstance();
                 await prefs.setBool('pin_enabled', true);
-                await prefs.setString('pin_code', pinCtrl.text.trim());
-                setState(() {
-                  _pinLockEnabled = true;
-                  _pinCode = pinCtrl.text.trim();
-                });
-                Navigator.pop(ctx);
+                await prefs.setString('pin_code', enteredPin);
+                if (mounted) {
+                  setState(() {
+                    _pinLockEnabled = true;
+                    _pinCode = enteredPin;
+                  });
+                }
+                if (ctx.mounted) {
+                  Navigator.pop(ctx);
+                }
               }
             },
             child: Text(_t('save_btn')),
@@ -220,6 +227,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
         'backup_section': 'Data Backup & Health',
         'backup_btn': 'Export Backup to Phone',
         'backup_sub': 'Creates a secure copy of all records on your phone',
+        'backup_created': 'Backup Created',
+        'backup_saved_msg': 'Your ledger is safely backed up on your phone:',
+        'location_label': 'Location',
+        'customers_label': 'Customers',
+        'transactions_label': 'Transactions',
+        'ok_btn': 'OK',
+        'backup_error': 'Backup error',
         'db_stats': 'Database Status: 100% Offline & Healthy',
         'reset_data': 'Reset App & Clear Data',
         'reset_confirm': 'Are you sure you want to reset all shop data?',
@@ -247,6 +261,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
         'backup_section': 'Galmee Ol-kaa\'uu fi Fayyummaa',
         'backup_btn': 'Galmee Bilbila Keessatti Ol-kaa\'i',
         'backup_sub': 'Koppii herrega hunda bilbila keessatti qabata',
+        'backup_created': 'Galmeen Ol-kaa\'ameera',
+        'backup_saved_msg': 'Galmeen keessan bilbila irratti sirriitti ol-kaa\'ameera:',
+        'location_label': 'Iddoo',
+        'customers_label': 'Maamiltoota',
+        'transactions_label': 'Sochiiwwan',
+        'ok_btn': 'Tole',
+        'backup_error': 'Dogoggora ol-kaa\'uu',
         'db_stats': 'Haala Kuusaa: 100% Of-danda\'aa fi Fayyaa',
         'reset_data': 'Applikeshinii Qulqulleessi',
         'reset_confirm': 'Herrega hunda haquu barbaadduu?',
@@ -274,6 +295,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
         'backup_section': 'የመረጃ ምትክ (Backup)',
         'backup_btn': 'መረጃውን ወደ ስልኩ ምትክ አድርግ',
         'backup_sub': 'የሙሉ ሂሳቡን ቅጂ ስልክዎ ላይ ያስቀምጣል',
+        'backup_created': 'ምትክ ተፈጥሯል',
+        'backup_saved_msg': 'መዝገብዎ በስልክዎ ላይ በደህና ተቀምጧል፦',
+        'location_label': 'ቦታ',
+        'customers_label': 'ደንበኞች',
+        'transactions_label': 'እንቅስቃሴዎች',
+        'ok_btn': 'እሺ',
+        'backup_error': 'የምትክ ስህተት',
         'db_stats': 'የዳታቤዝ ሁኔታ: 100% ከመስመር ውጭ እና ጤናማ',
         'reset_data': 'ሙሉ መረጃውን አጽዳ',
         'reset_confirm': 'ሁሉንም መረጃዎች መሰረዝ ይፈልጋሉ?',
@@ -397,7 +425,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       title: Text(_t('calendar_toggle'), style: const TextStyle(fontWeight: FontWeight.bold)),
                       subtitle: Text(_t('calendar_toggle_sub'), style: const TextStyle(fontSize: 12)),
                       value: _useEthiopianCalendar,
-                      activeColor: AppTheme.primaryNavy,
+                      activeThumbColor: AppTheme.primaryNavy,
                       onChanged: (val) async {
                         final prefs = await SharedPreferences.getInstance();
                         await prefs.setBool('use_ethiopian_calendar', val);
@@ -424,7 +452,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       title: Text(_t('pin_lock'), style: const TextStyle(fontWeight: FontWeight.bold)),
                       subtitle: Text(_t('pin_lock_sub'), style: const TextStyle(fontSize: 12)),
                       value: _pinLockEnabled,
-                      activeColor: AppTheme.primaryNavy,
+                      activeThumbColor: AppTheme.primaryNavy,
                       onChanged: (val) async {
                         if (val) {
                           _showPinDialog();
@@ -469,7 +497,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ),
                         const SizedBox(height: 10),
                         Text(
-                          '👥 Customers: $_customerCount  |  📝 Transactions: $_transactionCount',
+                          '👥 ${_t('customers_label')}: $_customerCount  |  📝 ${_t('transactions_label')}: $_transactionCount',
                           style: TextStyle(color: Colors.grey.shade700, fontSize: 13),
                         ),
                         const Divider(height: 24),
@@ -500,6 +528,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         style: const TextStyle(color: Colors.grey, fontSize: 13),
                       ),
                       onPressed: () {
+                        final navigator = Navigator.of(context);
                         showDialog(
                           context: context,
                           builder: (ctx) => AlertDialog(
@@ -516,9 +545,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   await DatabaseHelper.instance.resetDatabase();
                                   final prefs = await SharedPreferences.getInstance();
                                   await prefs.clear();
+                                  if (ctx.mounted) {
+                                    Navigator.pop(ctx);
+                                  }
                                   if (!mounted) return;
-                                  Navigator.pop(ctx);
-                                  Navigator.of(context).pushAndRemoveUntil(
+                                  navigator.pushAndRemoveUntil(
                                     MaterialPageRoute(builder: (_) => const OnboardingScreen()),
                                     (route) => false,
                                   );

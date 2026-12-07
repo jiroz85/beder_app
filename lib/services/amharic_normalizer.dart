@@ -1,35 +1,65 @@
 /// Amharic Fidel Normalizer Service
-/// Normalizes interchangeable Ge'ez characters for fuzzy search
-/// This allows searching "አበበ" to find "ዐበበ" and vice versa
+/// Normalizes interchangeable Ge'ez characters across all 7 vowel orders
+/// for fuzzy search (e.g. searching "አበበ" finds "ዐበበ" and "ሁሉ" finds "ሑሉ").
 class AmharicNormalizer {
   /// Normalization map for interchangeable Ge'ez characters
   static const Map<String, String> normalizationMap = {
-    // Group 1: Ha (ሀ, ሐ, ኀ) - All map to ሀ
-    'ሀ': 'ሀ',
+    // Group 1: Ha (ሀ, ሐ, ኀ) - 1st and 4th orders collapse phonetically in Amharic
+    'ሃ': 'ሀ',
     'ሐ': 'ሀ',
+    'ሑ': 'ሁ',
+    'ሒ': 'ሂ',
+    'ሓ': 'ሀ',
+    'ሔ': 'ሄ',
+    'ሕ': 'ህ',
+    'ሖ': 'ሆ',
+    'ሗ': 'ኋ',
     'ኀ': 'ሀ',
-    
-    // Group 2: Se (ሰ, ሠ) - All map to ሰ
-    'ሰ': 'ሰ',
+    'ኁ': 'ሁ',
+    'ኂ': 'ሂ',
+    'ኃ': 'ሀ',
+    'ኄ': 'ሄ',
+    'ኅ': 'ህ',
+    'ኆ': 'ሆ',
+
+    // Group 2: Se (ሰ, ሠ) - All map to ሰ series
     'ሠ': 'ሰ',
-    
-    // Group 3: A (አ, ዐ) - All map to አ
-    'አ': 'አ',
+    'ሡ': 'ሱ',
+    'ሢ': 'ሲ',
+    'ሣ': 'ሳ',
+    'ሤ': 'ሴ',
+    'ሥ': 'ስ',
+    'ሦ': 'ሶ',
+    'ሧ': 'ሷ',
+
+    // Group 3: A (አ, ዐ) - 1st and 4th orders collapse phonetically in Amharic
+    'ኣ': 'አ',
     'ዐ': 'አ',
-    
-    // Group 4: Tse (ጸ, ፀ) - All map to ጸ
-    'ጸ': 'ጸ',
+    'ዑ': 'ኡ',
+    'ዒ': 'ኢ',
+    'ዓ': 'አ',
+    'ዔ': 'ኤ',
+    'ዕ': 'እ',
+    'ዖ': 'ኦ',
+
+    // Group 4: Tse (ጸ, ፀ) - All map to ጸ series
     'ፀ': 'ጸ',
+    'ፁ': 'ጹ',
+    'ፂ': 'ጺ',
+    'ፃ': 'ጻ',
+    'ፄ': 'ጼ',
+    'ፅ': 'ጽ',
+    'ፆ': 'ጾ',
   };
 
   /// Normalize a string by replacing interchangeable characters
   static String normalize(String input) {
-    String normalized = '';
+    final buffer = StringBuffer();
     for (int i = 0; i < input.length; i++) {
       final char = input[i];
-      normalized += normalizationMap[char] ?? char;
+      buffer.write(normalizationMap[char] ?? char);
     }
-    return normalized;
+    return buffer.toString();
   }
 
   /// Check if a string contains Amharic characters
@@ -52,19 +82,11 @@ class AmharicNormalizer {
   }
 
   /// Extended normalization for common phonetic variations
-  /// This handles more complex patterns like suffix variations
   static String extendedNormalize(String input) {
-    // First apply basic character normalization
-    String result = normalize(input);
-    
-    // Common suffix variations (optional: could be expanded)
-    // For now, we'll keep it simple with character normalization only
-    
-    return result;
+    return normalize(input);
   }
 
   /// Normalize a customer name for search indexing
-  /// This should be called when storing or searching customer names
   static String normalizeName(String name) {
     return normalize(name.toLowerCase());
   }

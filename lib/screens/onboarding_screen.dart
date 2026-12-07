@@ -41,6 +41,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final ownerPhone = prefs.getString('owner_phone') ?? '';
     final lang = prefs.getString('language') ?? 'en';
 
+    if (!mounted) return;
     if (shopName != null && shopName.isNotEmpty) {
       setState(() {
         _shopNameController.text = shopName;
@@ -180,7 +181,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     borderRadius: BorderRadius.circular(22),
                     boxShadow: [
                       BoxShadow(
-                        color: AppTheme.primaryNavy.withOpacity(0.18),
+                        color: AppTheme.primaryNavy.withValues(alpha: 0.18),
                         blurRadius: 16,
                         offset: const Offset(0, 6),
                       ),
