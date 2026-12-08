@@ -28,6 +28,8 @@ class CustomerDetailScreen extends StatefulWidget {
 class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
   late Customer _customer;
   List<TransactionRecord> _transactions = [];
+  CustomerLedgerSummary _summary =
+      const CustomerLedgerSummary(totalCredit: 0, totalRepaid: 0);
   bool _isLoading = true;
   String _language = 'en';
   String _shopName = 'Beder Debter';
@@ -57,10 +59,12 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
     final results = await Future.wait([
       DatabaseHelper.instance.getCustomerById(_customer.id!),
       DatabaseHelper.instance.getCustomerTransactions(_customer.id!),
+      DatabaseHelper.instance.getCustomerLedgerSummary(_customer.id!),
     ]);
 
     final freshCustomer = results[0] as Customer?;
     final txns = results[1] as List<TransactionRecord>;
+    final summary = results[2] as CustomerLedgerSummary;
 
     if (!mounted) return;
     setState(() {
@@ -71,6 +75,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
       _useEthiopianCalendar = useEthCal;
       if (freshCustomer != null) _customer = freshCustomer;
       _transactions = txns;
+      _summary = summary;
       _isLoading = false;
     });
   }
@@ -90,7 +95,9 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
 
     try {
       final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
-      if (!launched && mounted) {
+      if (launched) {
+        await _markReminderSent();
+      } else if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(_t('sms_error')), backgroundColor: AppTheme.accentRed),
         );
@@ -110,7 +117,10 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
 
     try {
       if (await canLaunchUrl(uri)) {
-        await launchUrl(uri, mode: LaunchMode.externalApplication);
+        final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+        if (launched) {
+          await _markReminderSent();
+        }
       } else {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
@@ -144,7 +154,10 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
 
     try {
       if (await canLaunchUrl(uri)) {
-        await launchUrl(uri, mode: LaunchMode.externalApplication);
+        final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+        if (launched) {
+          await _markReminderSent();
+        }
       } else {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
@@ -157,6 +170,26 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
         SnackBar(content: Text('${_t('whatsapp_error')}: $e'), backgroundColor: AppTheme.accentRed),
       );
     }
+  }
+
+  Future<void> _markReminderSent() async {
+    if (_customer.id == null) return;
+    await DatabaseHelper.instance.recordCustomerReminder(_customer.id!);
+    await _loadData(silent: true);
+  }
+
+  Future<void> _toggleArchive() async {
+    if (_customer.id == null) return;
+    final nextArchived = !_customer.isArchived;
+    await DatabaseHelper.instance.setCustomerArchived(_customer.id!, nextArchived);
+    await _loadData(silent: true);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(nextArchived ? _t('archived_success') : _t('unarchived_success')),
+        backgroundColor: AppTheme.primaryNavy,
+      ),
+    );
   }
 
   // Direct Phone Call
@@ -229,6 +262,13 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
         'reverse_success': 'Correction recorded successfully',
         'reversed_badge': 'Reversed',
         'correction_badge': 'Correction',
+        'total_credit': 'Total Credit',
+        'total_repaid': 'Total Repaid',
+        'last_reminded': 'Last reminded',
+        'archive_customer': 'Archive Customer',
+        'unarchive_customer': 'Restore Customer',
+        'archived_success': 'Customer moved to archive',
+        'unarchived_success': 'Customer restored from archive',
         'currency': 'ETB',
       },
       'om': {
@@ -263,6 +303,13 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
         'reverse_success': 'Sirreeffamni milkaa\'inaan galmaa\'eera',
         'reversed_badge': 'Deebi\'eera',
         'correction_badge': 'Sirreeffama',
+        'total_credit': 'Liqii Walii-galaa',
+        'total_repaid': 'Kaffaltii Walii-galaa',
+        'last_reminded': 'Ergaan dhihoo',
+        'archive_customer': 'Maamila Kuusi',
+        'unarchive_customer': 'Maamila Deebisi',
+        'archived_success': 'Maamilichi gara kuusaatti darbeera',
+        'unarchived_success': 'Maamilichi kuusaa irraa deebi\'eera',
         'currency': 'Qr',
       },
       'am': {
@@ -297,6 +344,13 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
         'reverse_success': 'ማስተካከያው በተሳካ ሁኔታ ተመዝግቧል',
         'reversed_badge': 'ተመልሷል',
         'correction_badge': 'ማስተካከያ',
+        'total_credit': 'ጠቅላላ ብድር',
+        'total_repaid': 'ጠቅላላ የተከፈለ',
+        'last_reminded': 'የመጨረሻ ማስታወሻ',
+        'archive_customer': 'ደንበኛውን አስቀምጥ (Archive)',
+        'unarchive_customer': 'ከማስቀመጫ መልስ',
+        'archived_success': 'ደንበኛው ወደ ማስቀመጫ ተዛውሯል',
+        'unarchived_success': 'ደንበኛው ከማስቀመጫ ተመልሷል',
         'currency': 'ብር',
       },
     };
@@ -398,6 +452,15 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
         title: Text(_customer.name),
         actions: [
           IconButton(
+            icon: Icon(
+              _customer.isArchived ? Icons.unarchive_outlined : Icons.archive_outlined,
+            ),
+            tooltip: _customer.isArchived
+                ? _t('unarchive_customer')
+                : _t('archive_customer'),
+            onPressed: _toggleArchive,
+          ),
+          IconButton(
             icon: const Icon(Icons.delete_outline_rounded),
             tooltip: _t('delete_customer'),
             onPressed: _confirmDelete,
@@ -489,6 +552,44 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
                               ],
                             ),
                           ),
+                          const SizedBox(height: 12),
+
+                          // Total Historical Credit & Total Repayments strip
+                          Row(
+                            children: [
+                              Expanded(
+                                child: _buildStatMiniBox(
+                                  label: _t('total_credit'),
+                                  value: '${_summary.totalCredit.toStringAsFixed(2)} $currency',
+                                  color: AppTheme.accentRed,
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: _buildStatMiniBox(
+                                  label: _t('total_repaid'),
+                                  value: '${_summary.totalRepaid.toStringAsFixed(2)} $currency',
+                                  color: AppTheme.accentGreen,
+                                ),
+                              ),
+                            ],
+                          ),
+
+                          if (_customer.lastRemindedAt != null) ...[
+                            const SizedBox(height: 10),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(Icons.notifications_active_outlined,
+                                    size: 14, color: Colors.grey.shade600),
+                                const SizedBox(width: 4),
+                                Text(
+                                  '${_t('last_reminded')}: ${DateFormatter.formatShortDateSync(_customer.lastRemindedAt!, _useEthiopianCalendar, language: _language)}',
+                                  style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                                ),
+                              ],
+                            ),
+                          ],
                           const SizedBox(height: 16),
 
                           // PHONE & CALL BUTTON
@@ -755,6 +856,39 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
                 ),
               ),
             ),
+    );
+  }
+
+  Widget _buildStatMiniBox({
+    required String label,
+    required String value,
+    required Color color,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: AppTheme.surfaceLight,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AppTheme.cardBorder),
+      ),
+      child: Column(
+        children: [
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 11, color: Colors.grey.shade700, fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 2),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              value,
+              style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: color),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
