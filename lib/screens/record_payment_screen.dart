@@ -31,6 +31,7 @@ class _RecordPaymentScreenState extends State<RecordPaymentScreen> {
 
   double _amount = 0.0;
   String _paymentMethod = 'cash'; // 'cash', 'telebirr', 'cbe_birr', 'bank'
+  bool _isSubmitting = false;
 
   @override
   void initState() {
@@ -136,6 +137,8 @@ class _RecordPaymentScreenState extends State<RecordPaymentScreen> {
   }
 
   Future<void> _submitPayment() async {
+    if (_isSubmitting) return;
+
     if (_selectedCustomer == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(_t('select_customer_err')), backgroundColor: AppTheme.accentRed),
@@ -150,25 +153,68 @@ class _RecordPaymentScreenState extends State<RecordPaymentScreen> {
       return;
     }
 
-    final note = _noteController.text.trim();
+    setState(() => _isSubmitting = true);
+    try {
+      final duplicate = await DatabaseHelper.instance.findRecentDuplicatePayment(
+        customerId: _selectedCustomer!.id!,
+        amount: _amount,
+      );
 
-    await DatabaseHelper.instance.recordPaymentTransaction(
-      customerId: _selectedCustomer!.id!,
-      customerName: _selectedCustomer!.name,
-      amount: _amount,
-      note: note.isEmpty ? null : note,
-      paymentMethod: _paymentMethod,
-    );
+      if (duplicate != null) {
+        if (!mounted) return;
+        final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: Row(
+              children: [
+                const Icon(Icons.warning_amber_rounded, color: Colors.orange),
+                const SizedBox(width: 8),
+                Flexible(child: Text(_t('duplicate_title'))),
+              ],
+            ),
+            content: Text(
+              '${_t('duplicate_msg')}\n\n${_selectedCustomer!.name} • ${_amount.toStringAsFixed(2)} ${_t('currency')}',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: Text(_t('cancel_btn')),
+              ),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(backgroundColor: AppTheme.accentGreen),
+                onPressed: () => Navigator.pop(ctx, true),
+                child: Text(_t('save_anyway_btn')),
+              ),
+            ],
+          ),
+        );
+        if (confirmed != true) return;
+      }
 
-    if (!mounted) return;
+      final note = _noteController.text.trim();
 
-    Navigator.pop(context, true); // Return true to trigger dashboard refresh
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('${_t('payment_saved_success')}: ${_selectedCustomer!.name} (-${_amount.toStringAsFixed(2)})'),
-        backgroundColor: AppTheme.accentGreen,
-      ),
-    );
+      await DatabaseHelper.instance.recordPaymentTransaction(
+        customerId: _selectedCustomer!.id!,
+        customerName: _selectedCustomer!.name,
+        amount: _amount,
+        note: note.isEmpty ? null : note,
+        paymentMethod: _paymentMethod,
+      );
+
+      if (!mounted) return;
+
+      Navigator.pop(context, true); // Return true to trigger dashboard refresh
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('${_t('payment_saved_success')}: ${_selectedCustomer!.name} (-${_amount.toStringAsFixed(2)})'),
+          backgroundColor: AppTheme.accentGreen,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isSubmitting = false);
+      }
+    }
   }
 
   String _t(String key) {
@@ -201,6 +247,9 @@ class _RecordPaymentScreenState extends State<RecordPaymentScreen> {
         'quick_add_phone_hint': 'Phone Number (Optional)',
         'cancel_btn': 'Cancel',
         'save_short_btn': 'Save',
+        'duplicate_title': 'Duplicate Payment?',
+        'duplicate_msg': 'You already recorded this exact payment amount for this customer within the last 60 seconds.',
+        'save_anyway_btn': 'Save Anyway',
         'currency': 'ETB',
       },
       'om': {
@@ -231,6 +280,9 @@ class _RecordPaymentScreenState extends State<RecordPaymentScreen> {
         'quick_add_phone_hint': 'Lakk Bilbilaa (Dirqama Miti)',
         'cancel_btn': 'Dhiisi',
         'save_short_btn': 'Galchi',
+        'duplicate_title': 'Kaffaltiin Irra Deebi\'ameera?',
+        'duplicate_msg': 'Hamma kaffaltii walfakkaataa kana sekondii 60 darbe keessatti maamila kanaaf galmeessitaniittu.',
+        'save_anyway_btn': 'Haa Galmaa\'u',
         'currency': 'Qr',
       },
       'am': {
@@ -261,6 +313,9 @@ class _RecordPaymentScreenState extends State<RecordPaymentScreen> {
         'quick_add_phone_hint': 'ስልክ ቁጥር (አስገዳጅ አይደለም)',
         'cancel_btn': 'ተመለስ',
         'save_short_btn': 'መዝግብ',
+        'duplicate_title': 'ተደጋጋሚ ክፍያ?',
+        'duplicate_msg': 'ይህን ተመሳሳይ የክፍያ መጠን ከ60 ሰከንድ በፊት ለዚህ ደንበኛ መዝግበዋል።',
+        'save_anyway_btn': 'ለማንኛውም መዝግብ',
         'currency': 'ብር',
       },
     };
@@ -543,7 +598,7 @@ class _RecordPaymentScreenState extends State<RecordPaymentScreen> {
                       backgroundColor: AppTheme.accentGreen,
                       padding: const EdgeInsets.symmetric(vertical: 16),
                     ),
-                    onPressed: _submitPayment,
+                    onPressed: _isSubmitting ? null : _submitPayment,
                     child: Text(_t('save_btn')),
                   ),
                   const SizedBox(height: 20),
