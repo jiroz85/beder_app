@@ -105,6 +105,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         'nav_dashboard': 'ዋና ገጽ',
         'nav_customers': 'ደንበኞች',
         'nav_settings': 'ማስተካከያ',
+        'offline_badge': '100% ከመስመር ውጭ • ስልክዎ ላይ ይቀመጣል',
         'currency': 'ብር',
       },
       'om': {
@@ -122,6 +123,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         'nav_dashboard': 'Gabatee',
         'nav_customers': 'Maamiltoota',
         'nav_settings': 'Qindaa\'ina',
+        'offline_badge': '100% Of-danda\'aa • Bilbila Irra Ol-kaa\'ama',
         'currency': 'Qr',
       },
       'en': {
@@ -139,6 +141,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         'nav_dashboard': 'Dashboard',
         'nav_customers': 'Customers',
         'nav_settings': 'Settings',
+        'offline_badge': '100% Offline • Saved on Device',
         'currency': 'ETB',
       },
     };
@@ -191,6 +194,42 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    // OFFLINE TRUST INDICATOR
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                      decoration: BoxDecoration(
+                        color: AppTheme.accentGreen.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                          color: AppTheme.accentGreen.withValues(alpha: 0.25),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(
+                            Icons.offline_pin_rounded,
+                            color: AppTheme.accentGreen,
+                            size: 16,
+                          ),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              _t('offline_badge'),
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: AppTheme.accentGreen,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+
                     // HERO CARD: Total Outstanding Debt
                     _buildHeroDebtCard(currency),
                     const SizedBox(height: 16),
@@ -201,7 +240,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         Expanded(
                           child: _buildMetricMiniCard(
                             title: _t('today_collected'),
-                            amount: '$_todayCollected $currency',
+                            amount: '${_todayCollected.toStringAsFixed(2)} $currency',
                             color: AppTheme.accentGreen,
                             icon: Icons.arrow_downward_rounded,
                           ),
@@ -210,7 +249,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         Expanded(
                           child: _buildMetricMiniCard(
                             title: _t('today_credit'),
-                            amount: '$_todayCredit $currency',
+                            amount: '${_todayCredit.toStringAsFixed(2)} $currency',
                             color: const Color(0xFFD97706), // Amber
                             icon: Icons.arrow_upward_rounded,
                           ),
