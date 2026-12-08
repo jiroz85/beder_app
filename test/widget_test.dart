@@ -2,9 +2,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:beder_app/main.dart';
+import 'package:beder_app/models/transaction_record.dart';
 import 'package:beder_app/screens/onboarding_screen.dart';
 import 'package:beder_app/screens/pin_lock_screen.dart';
 import 'package:beder_app/services/amharic_normalizer.dart';
+import 'package:beder_app/services/database_helper.dart';
 import 'package:beder_app/services/date_formatter.dart';
 import 'package:beder_app/services/ethiopian_calendar.dart';
 
@@ -112,6 +114,94 @@ void main() {
       }
       await tester.pump();
       expect(find.text('Incorrect PIN. Please try again.'), findsOneWidget);
+    });
+  });
+
+  group('Backup & TransactionRecord serialization', () {
+    test('parses valid v1.0 and v2.0 backup payloads', () {
+      final payload = DatabaseHelper.parseBackupPayload({
+        'version': '1.0',
+        'customers': [
+          {
+            'id': 1,
+            'name': 'Abebe Kebede',
+            'phone': '0911223344',
+            'nickname': 'Bole',
+            'current_balance': 150.0,
+            'created_at': '2026-12-01T10:00:00.000',
+          },
+        ],
+        'transactions': [
+          {
+            'id': 10,
+            'customer_id': 1,
+            'customer_name': 'Abebe Kebede',
+            'type': 'credit',
+            'amount': 200.0,
+            'note': 'Oil',
+            'payment_method': 'cash',
+            'created_at': '2026-12-01T10:00:00.000',
+          },
+          {
+            'id': 11,
+            'customer_id': 1,
+            'customer_name': 'Abebe Kebede',
+            'type': 'payment',
+            'amount': 50.0,
+            'note': 'Correction',
+            'payment_method': 'cash',
+            'reversed_tx_id': 10,
+            'created_at': '2026-12-01T10:05:00.000',
+          },
+        ],
+      });
+
+      expect(payload.customers.length, 1);
+      expect(payload.transactions.length, 2);
+      expect(payload.transactions[0].isReversal, isFalse);
+      expect(payload.transactions[1].isReversal, isTrue);
+      expect(payload.transactions[1].reversedTxId, 10);
+    });
+
+    test('rejects malformed backup payloads', () {
+      expect(
+        () => DatabaseHelper.parseBackupPayload({'customers': []}),
+        throwsFormatException,
+      );
+      expect(
+        () => DatabaseHelper.parseBackupPayload({
+          'customers': [
+            {
+              'id': 1,
+              'name': 'Abebe',
+              'current_balance': 50.0,
+              'created_at': '2026-12-01T10:00:00.000',
+            },
+          ],
+          'transactions': [
+            {
+              'id': 2,
+              'customer_id': 999,
+              'customer_name': 'Ghost',
+              'type': 'credit',
+              'amount': 50.0,
+              'created_at': '2026-12-01T10:00:00.000',
+            },
+          ],
+        }),
+        throwsFormatException,
+      );
+      expect(
+        TransactionRecord.fromMap({
+          'id': 1,
+          'customer_id': 1,
+          'customer_name': 'Abebe',
+          'type': 'credit',
+          'amount': 100,
+          'created_at': '2026-12-01T10:00:00.000',
+        }).reversedTxId,
+        isNull,
+      );
     });
   });
 }
