@@ -64,7 +64,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     // Parallel fetch for instant loading
     final results = await Future.wait([
-      DatabaseHelper.instance.getAllCustomers(),
+      DatabaseHelper.instance.getAllCustomers(includeArchived: true),
       DatabaseHelper.instance.getTransactionCount(),
     ]);
 
@@ -115,7 +115,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   // 1-Tap Offline Data Backup to Phone Storage
   Future<void> _exportBackupFile() async {
     try {
-      final customers = await DatabaseHelper.instance.getAllCustomers();
+      final customers = await DatabaseHelper.instance.getAllCustomers(includeArchived: true);
       final txns = await DatabaseHelper.instance.getAllTransactions();
 
       final backupData = {

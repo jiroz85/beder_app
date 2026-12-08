@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:beder_app/main.dart';
+import 'package:beder_app/models/customer.dart';
 import 'package:beder_app/models/transaction_record.dart';
 import 'package:beder_app/screens/onboarding_screen.dart';
 import 'package:beder_app/screens/pin_lock_screen.dart';
@@ -202,6 +203,26 @@ void main() {
         }).reversedTxId,
         isNull,
       );
+
+      final legacyCustomer = Customer.fromMap({
+        'id': 5,
+        'name': 'Bekele',
+        'current_balance': 0,
+        'created_at': '2026-12-01T10:00:00.000',
+      });
+      expect(legacyCustomer.isArchived, isFalse);
+      expect(legacyCustomer.lastRemindedAt, isNull);
+
+      final archivedCustomer = Customer.fromMap({
+        'id': 6,
+        'name': 'Chala',
+        'current_balance': 0,
+        'is_archived': 1,
+        'last_reminded_at': '2026-12-08T12:00:00.000',
+        'created_at': '2026-12-01T10:00:00.000',
+      });
+      expect(archivedCustomer.isArchived, isTrue);
+      expect(archivedCustomer.lastRemindedAt, DateTime.parse('2026-12-08T12:00:00.000'));
     });
   });
 }

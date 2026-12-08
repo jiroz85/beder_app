@@ -14,6 +14,17 @@ class BackupPayload {
   });
 }
 
+/// Summary totals for a customer's ledger profile (excluding reversed mistakes).
+class CustomerLedgerSummary {
+  final double totalCredit;
+  final double totalRepaid;
+
+  const CustomerLedgerSummary({
+    required this.totalCredit,
+    required this.totalRepaid,
+  });
+}
+
 /// DatabaseHelper: Manages the local SQLite database for Beder.
 /// Runs 100% offline on the phone.
 class DatabaseHelper {
@@ -37,7 +48,7 @@ class DatabaseHelper {
 
     return await openDatabase(
       path,
-      version: 2,
+      version: 3,
       onConfigure: (db) async {
         // Ensure ON DELETE CASCADE is enforced for customer deletions
         await db.execute('PRAGMA foreign_keys = ON');
@@ -51,6 +62,7 @@ class DatabaseHelper {
         await db.execute('CREATE INDEX IF NOT EXISTS idx_txn_type ON transactions(type);');
         await db.execute('CREATE INDEX IF NOT EXISTS idx_txn_rev ON transactions(reversed_tx_id);');
         await db.execute('CREATE INDEX IF NOT EXISTS idx_cust_bal ON customers(current_balance);');
+        await db.execute('CREATE INDEX IF NOT EXISTS idx_cust_arch ON customers(is_archived);');
 
         // Clean out legacy sample demo customers if present
         await db.delete('transactions', where: "customer_name IN ('አበበ ከበደ', 'ወ/ሮ አልማዝ')");
@@ -68,6 +80,8 @@ class DatabaseHelper {
         phone TEXT,
         nickname TEXT,
         current_balance REAL NOT NULL DEFAULT 0.0,
+        is_archived INTEGER NOT NULL DEFAULT 0,
+        last_reminded_at TEXT,
         created_at TEXT NOT NULL
       )
     ''');
@@ -93,6 +107,14 @@ class DatabaseHelper {
     if (oldVersion < 2) {
       await db.execute(
         'ALTER TABLE transactions ADD COLUMN reversed_tx_id INTEGER',
+      );
+    }
+    if (oldVersion < 3) {
+      await db.execute(
+        'ALTER TABLE customers ADD COLUMN is_archived INTEGER NOT NULL DEFAULT 0',
+      );
+      await db.execute(
+        'ALTER TABLE customers ADD COLUMN last_reminded_at TEXT',
       );
     }
   }
@@ -197,11 +219,74 @@ class DatabaseHelper {
     return result.map((e) => TransactionRecord.fromMap(e)).toList();
   }
 
-  /// Get all customers
-  Future<List<Customer>> getAllCustomers() async {
+  /// Get all customers (optionally excluding archived ones)
+  Future<List<Customer>> getAllCustomers({bool includeArchived = false}) async {
     final db = await instance.database;
-    final result = await db.query('customers', orderBy: 'current_balance DESC, name ASC');
+    final result = await db.query(
+      'customers',
+      where: includeArchived ? null : 'is_archived = 0',
+      orderBy: 'current_balance DESC, name ASC',
+    );
     return result.map((e) => Customer.fromMap(e)).toList();
+  }
+
+  /// Map of customerId -> latest transaction timestamp for sorting.
+  Future<Map<int, DateTime>> getCustomerLastActivityMap() async {
+    final db = await instance.database;
+    final rows = await db.rawQuery(
+      'SELECT customer_id, MAX(created_at) as last_tx FROM transactions GROUP BY customer_id',
+    );
+    final map = <int, DateTime>{};
+    for (final row in rows) {
+      final id = row['customer_id'] as int?;
+      final lastTx = row['last_tx'] as String?;
+      if (id != null && lastTx != null && lastTx.isNotEmpty) {
+        map[id] = DateTime.parse(lastTx);
+      }
+    }
+    return map;
+  }
+
+  /// Archive or restore a customer without deleting financial history.
+  Future<void> setCustomerArchived(int customerId, bool archived) async {
+    final db = await instance.database;
+    await db.update(
+      'customers',
+      {'is_archived': archived ? 1 : 0},
+      where: 'id = ?',
+      whereArgs: [customerId],
+    );
+  }
+
+  /// Record the timestamp when a payment reminder was sent.
+  Future<void> recordCustomerReminder(int customerId) async {
+    final db = await instance.database;
+    await db.update(
+      'customers',
+      {'last_reminded_at': DateTime.now().toIso8601String()},
+      where: 'id = ?',
+      whereArgs: [customerId],
+    );
+  }
+
+  /// Total historical credit and total repayments for a customer (excluding reversed pairs).
+  Future<CustomerLedgerSummary> getCustomerLedgerSummary(int customerId) async {
+    final db = await instance.database;
+    final rows = await db.rawQuery(
+      '''
+      SELECT
+        SUM(CASE WHEN type = 'credit' THEN amount ELSE 0 END) as total_credit,
+        SUM(CASE WHEN type = 'payment' THEN amount ELSE 0 END) as total_repaid
+      FROM transactions
+      WHERE customer_id = ? AND $_unreversedFilter
+      ''',
+      [customerId],
+    );
+    final row = rows.first;
+    return CustomerLedgerSummary(
+      totalCredit: (row['total_credit'] as num?)?.toDouble() ?? 0.0,
+      totalRepaid: (row['total_repaid'] as num?)?.toDouble() ?? 0.0,
+    );
   }
 
   /// Get high-risk customers (debts untouched for 30+ days)
@@ -209,11 +294,12 @@ class DatabaseHelper {
     final db = await instance.database;
     final thirtyDaysAgo = DateTime.now().subtract(const Duration(days: 30)).toIso8601String();
 
-    // Get customers with outstanding debt who haven't had a transaction in 30+ days
+    // Get active customers with outstanding debt who haven't had a transaction in 30+ days
     final result = await db.rawQuery('''
       SELECT c.*
       FROM customers c
-      WHERE c.current_balance > 0
+      WHERE c.is_archived = 0
+      AND c.current_balance > 0
       AND NOT EXISTS (
         SELECT 1 FROM transactions t
         WHERE t.customer_id = c.id
