@@ -1,10 +1,12 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:path_provider/path_provider.dart';
 import '../models/customer.dart';
 import '../services/database_helper.dart';
+import '../services/date_formatter.dart';
 import '../theme/app_theme.dart';
 import 'onboarding_screen.dart';
 
@@ -117,7 +119,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       final txns = await DatabaseHelper.instance.getAllTransactions();
 
       final backupData = {
-        'version': '1.0',
+        'version': '2.0',
         'export_date': DateTime.now().toIso8601String(),
         'shop_name': _shopNameCtrl.text,
         'customers': customers.map((c) => c.toMap()).toList(),
@@ -132,6 +134,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       await file.writeAsString(jsonString);
 
       if (!mounted) return;
+      final messenger = ScaffoldMessenger.of(context);
       showDialog(
         context: context,
         builder: (ctx) => AlertDialog(
@@ -147,6 +150,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
             style: const TextStyle(fontSize: 13),
           ),
           actions: [
+            TextButton.icon(
+              icon: const Icon(Icons.copy_rounded, size: 18),
+              label: Text(_t('copy_json_btn')),
+              onPressed: () async {
+                await Clipboard.setData(ClipboardData(text: jsonString));
+                if (ctx.mounted) {
+                  Navigator.pop(ctx);
+                }
+                messenger.showSnackBar(
+                  SnackBar(
+                    content: Text(_t('backup_copied')),
+                    backgroundColor: AppTheme.accentGreen,
+                  ),
+                );
+              },
+            ),
             ElevatedButton(
               onPressed: () => Navigator.pop(ctx),
               child: Text(_t('ok_btn')),
@@ -160,6 +179,209 @@ class _SettingsScreenState extends State<SettingsScreen> {
         SnackBar(content: Text('${_t('backup_error')}: $e'), backgroundColor: AppTheme.accentRed),
       );
     }
+  }
+
+  Future<void> _showRestoreDialog() async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final directory = await getApplicationDocumentsDirectory();
+      final files = directory
+          .listSync()
+          .whereType<File>()
+          .where((f) {
+            final name = f.uri.pathSegments.last;
+            return name.startsWith('Beder_Backup_') && name.endsWith('.json');
+          })
+          .toList()
+        ..sort((a, b) => b.lastModifiedSync().compareTo(a.lastModifiedSync()));
+
+      if (!mounted) return;
+      showDialog(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(_t('restore_title')),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (files.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    child: Text(
+                      _t('no_local_backups'),
+                      style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
+                    ),
+                  )
+                else
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 240),
+                    child: ListView.separated(
+                      shrinkWrap: true,
+                      itemCount: files.length,
+                      separatorBuilder: (_, _) => const Divider(height: 1),
+                      itemBuilder: (_, index) {
+                        final file = files[index];
+                        final modified = file.lastModifiedSync();
+                        final dateText = DateFormatter.formatShortDateSync(
+                          modified,
+                          _useEthiopianCalendar,
+                          language: _language,
+                        );
+                        final sizeKb = (file.lengthSync() / 1024).toStringAsFixed(1);
+                        return ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: const Icon(Icons.description_outlined, color: AppTheme.primaryNavy),
+                          title: Text(dateText, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                          subtitle: Text(
+                            '${file.uri.pathSegments.last} • $sizeKb KB',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 11),
+                          ),
+                          onTap: () async {
+                            Navigator.pop(ctx);
+                            final content = await file.readAsString();
+                            if (!mounted) return;
+                            await _confirmAndRestoreJson(content);
+                          },
+                        );
+                      },
+                    ),
+                  ),
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.paste_rounded, size: 18),
+                  label: Text(_t('paste_json_btn')),
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    _showPasteJsonDialog();
+                  },
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(_t('cancel_btn')),
+            ),
+          ],
+        ),
+      );
+    } catch (e) {
+      messenger.showSnackBar(
+        SnackBar(content: Text('${_t('restore_error')}: $e'), backgroundColor: AppTheme.accentRed),
+      );
+    }
+  }
+
+  void _showPasteJsonDialog() {
+    final jsonCtrl = TextEditingController();
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(_t('paste_json_btn')),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextField(
+              controller: jsonCtrl,
+              maxLines: 5,
+              decoration: InputDecoration(
+                hintText: _t('paste_json_hint'),
+              ),
+            ),
+            const SizedBox(height: 8),
+            TextButton.icon(
+              icon: const Icon(Icons.content_paste_rounded, size: 18),
+              label: Text(_t('paste_clipboard_btn')),
+              onPressed: () async {
+                final clip = await Clipboard.getData(Clipboard.kTextPlain);
+                if (clip?.text != null) {
+                  jsonCtrl.text = clip!.text!;
+                }
+              },
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(_t('cancel_btn')),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              final raw = jsonCtrl.text.trim();
+              Navigator.pop(ctx);
+              if (raw.isNotEmpty) {
+                await _confirmAndRestoreJson(raw);
+              }
+            },
+            child: Text(_t('restore_btn')),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _confirmAndRestoreJson(String rawJson) async {
+    final messenger = ScaffoldMessenger.of(context);
+    Map<String, dynamic> data;
+    BackupPayload payload;
+
+    try {
+      final decoded = jsonDecode(rawJson);
+      if (decoded is! Map) {
+        throw const FormatException('Invalid backup format.');
+      }
+      data = Map<String, dynamic>.from(decoded);
+      payload = DatabaseHelper.parseBackupPayload(data);
+    } catch (_) {
+      messenger.showSnackBar(
+        SnackBar(content: Text(_t('restore_invalid')), backgroundColor: AppTheme.accentRed),
+      );
+      return;
+    }
+
+    if (!mounted) return;
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(_t('restore_confirm_title')),
+        content: Text(
+          '${_t('restore_confirm_msg')}\n\n${_t('customers_label')}: ${payload.customers.length}\n${_t('transactions_label')}: ${payload.transactions.length}',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(_t('cancel_btn')),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: AppTheme.primaryNavy),
+            onPressed: () async {
+              await DatabaseHelper.instance.restoreFromBackupMap(data);
+              final restoredShop = (data['shop_name'] as String?)?.trim() ?? '';
+              if (restoredShop.isNotEmpty) {
+                final prefs = await SharedPreferences.getInstance();
+                await prefs.setString('shop_name', restoredShop);
+                _shopNameCtrl.text = restoredShop;
+              }
+              if (ctx.mounted) {
+                Navigator.pop(ctx);
+              }
+              await _loadSettings();
+              messenger.showSnackBar(
+                SnackBar(content: Text(_t('restore_success')), backgroundColor: AppTheme.accentGreen),
+              );
+            },
+            child: Text(_t('restore_btn')),
+          ),
+        ],
+      ),
+    );
   }
 
   void _showPinDialog() {
@@ -233,6 +455,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
         'customers_label': 'Customers',
         'transactions_label': 'Transactions',
         'ok_btn': 'OK',
+        'copy_json_btn': 'Copy JSON',
+        'backup_copied': 'Backup JSON copied to clipboard!',
+        'restore_btn': 'Restore Backup',
+        'restore_title': 'Restore from Backup',
+        'no_local_backups': 'No saved backup files found on this phone.',
+        'paste_json_btn': 'Paste Backup JSON',
+        'paste_json_hint': 'Paste exported Beder JSON backup here...',
+        'paste_clipboard_btn': 'Paste from Clipboard',
+        'restore_confirm_title': 'Replace Current Data?',
+        'restore_confirm_msg': 'This will replace all customers and transactions on this device with the backup:',
+        'restore_success': 'Backup restored successfully!',
+        'restore_invalid': 'Invalid backup file or JSON format.',
+        'restore_error': 'Restore error',
         'backup_error': 'Backup error',
         'db_stats': 'Database Status: 100% Offline & Healthy',
         'reset_data': 'Reset App & Clear Data',
@@ -267,6 +502,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
         'customers_label': 'Maamiltoota',
         'transactions_label': 'Sochiiwwan',
         'ok_btn': 'Tole',
+        'copy_json_btn': 'JSON Koppii Godhi',
+        'backup_copied': 'Galmeen JSON gara clipboard koppii ta\'eera!',
+        'restore_btn': 'Galmee Deebisi',
+        'restore_title': 'Galmee Ol-kaa\'ame Irraa Deebisi',
+        'no_local_backups': 'Galmeen bilbila kanarratti ol-kaa\'ame hin argamne.',
+        'paste_json_btn': 'JSON Maxxansi',
+        'paste_json_hint': 'Galmee JSON asitti maxxansi...',
+        'paste_clipboard_btn': 'Clipboard Irraa Maxxansi',
+        'restore_confirm_title': 'Herrega Ammaa Bakka Buusuu?',
+        'restore_confirm_msg': 'Herregni fi maamiltoonni bilbila kanarra jiran hundi galmee kanaan bakka bu\'u:',
+        'restore_success': 'Galmeen milkaa\'inaan deebi\'eera!',
+        'restore_invalid': 'Faayilli ykn barreeffamni JSON sirrii miti.',
+        'restore_error': 'Dogoggora deebisuu',
         'backup_error': 'Dogoggora ol-kaa\'uu',
         'db_stats': 'Haala Kuusaa: 100% Of-danda\'aa fi Fayyaa',
         'reset_data': 'Applikeshinii Qulqulleessi',
@@ -301,6 +549,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
         'customers_label': 'ደንበኞች',
         'transactions_label': 'እንቅስቃሴዎች',
         'ok_btn': 'እሺ',
+        'copy_json_btn': 'JSON ቅዳ',
+        'backup_copied': 'የምትክ መረጃው ተቀድቷል!',
+        'restore_btn': 'መረጃ መልስ',
+        'restore_title': 'ከምትክ መረጃ መልስ',
+        'no_local_backups': 'በስልኩ ላይ የተቀመጠ የምትክ ፋይል አልተገኘም።',
+        'paste_json_btn': 'የተቀዳ JSON አስገባ',
+        'paste_json_hint': 'የተቀዳውን የBeder JSON ምትክ እዚህ ያስገቡ...',
+        'paste_clipboard_btn': 'ከClipboard ለጥፍ',
+        'restore_confirm_title': 'ያለውን መረጃ ይተካ?',
+        'restore_confirm_msg': 'ይህ አሁን ስልኩ ላይ ያሉትን ደንበኞች እና እንቅስቃሴዎች በምትኩ ይተካቸዋል፦',
+        'restore_success': 'ምትክ መረጃው በተሳካ ሁኔታ ተመልሷል!',
+        'restore_invalid': 'ትክክለኛ የምትክ ፋይል ወይም JSON አይደለም።',
+        'restore_error': 'የመመለስ ስህተት',
         'backup_error': 'የምትክ ስህተት',
         'db_stats': 'የዳታቤዝ ሁኔታ: 100% ከመስመር ውጭ እና ጤናማ',
         'reset_data': 'ሙሉ መረጃውን አጽዳ',
@@ -513,6 +774,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             style: const TextStyle(fontWeight: FontWeight.bold, color: AppTheme.primaryNavy),
                           ),
                           onPressed: _exportBackupFile,
+                        ),
+                        const SizedBox(height: 10),
+                        OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            side: const BorderSide(color: AppTheme.accentGreen, width: 1.5),
+                          ),
+                          icon: const Icon(Icons.restore_rounded, color: AppTheme.accentGreen),
+                          label: Text(
+                            _t('restore_btn'),
+                            style: const TextStyle(fontWeight: FontWeight.bold, color: AppTheme.accentGreen),
+                          ),
+                          onPressed: _showRestoreDialog,
                         ),
                       ],
                     ),
