@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:beder_app/main.dart';
 import 'package:beder_app/models/customer.dart';
 import 'package:beder_app/models/transaction_record.dart';
+import 'package:beder_app/screens/customers_screen.dart';
 import 'package:beder_app/screens/onboarding_screen.dart';
 import 'package:beder_app/screens/pin_lock_screen.dart';
 import 'package:beder_app/services/amharic_normalizer.dart';
@@ -223,6 +224,35 @@ void main() {
       });
       expect(archivedCustomer.isArchived, isTrue);
       expect(archivedCustomer.lastRemindedAt, DateTime.parse('2026-12-08T12:00:00.000'));
+    });
+
+    test('sorts customers by highest debt, recent activity, oldest unpaid, and name', () {
+      final t1 = DateTime(2026, 12, 1);
+      final t2 = DateTime(2026, 12, 5);
+      final t3 = DateTime(2026, 12, 7);
+
+      final c1 = Customer(id: 1, name: 'Zewdu', currentBalance: 300, createdAt: t1);
+      final c2 = Customer(id: 2, name: 'Abebe', currentBalance: 500, createdAt: t2);
+      final c3 = Customer(id: 3, name: 'Bekele', currentBalance: 0, createdAt: t3);
+
+      final activity = {1: t1, 2: t3, 3: t2};
+
+      expect(
+        CustomersScreen.sortCustomers([c1, c2, c3], 'highest_debt', activity).map((c) => c.id),
+        [2, 1, 3],
+      );
+      expect(
+        CustomersScreen.sortCustomers([c1, c2, c3], 'recent', activity).map((c) => c.id),
+        [2, 3, 1],
+      );
+      expect(
+        CustomersScreen.sortCustomers([c1, c2, c3], 'oldest_unpaid', activity).map((c) => c.id),
+        [1, 2, 3],
+      );
+      expect(
+        CustomersScreen.sortCustomers([c1, c2, c3], 'name', activity).map((c) => c.id),
+        [2, 3, 1],
+      );
     });
   });
 }

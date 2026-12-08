@@ -10,10 +10,46 @@ import 'customer_detail_screen.dart';
 ///
 /// Features:
 /// 1. Instant search by name, phone, or nickname/area.
-/// 2. Filter chips: All, Owing Only, Settled.
-/// 3. Add Customer bottom sheet with optional existing paper debt migration.
+/// 2. Filter chips: All, Owing Only, Settled, Archived.
+/// 3. Sort modes: Highest Debt, Recently Active, Oldest Unpaid, Name A-Z.
+/// 4. Add Customer bottom sheet with optional existing paper debt migration.
 class CustomersScreen extends StatefulWidget {
   const CustomersScreen({super.key});
+
+  /// Sorts customers according to the selected sort mode.
+  static List<Customer> sortCustomers(
+    List<Customer> input,
+    String sortBy,
+    Map<int, DateTime> lastActivity,
+  ) {
+    final sorted = List<Customer>.from(input);
+    DateTime activityFor(Customer c) =>
+        (c.id != null ? lastActivity[c.id!] : null) ?? c.createdAt;
+
+    sorted.sort((a, b) {
+      switch (sortBy) {
+        case 'recent':
+          final cmp = activityFor(b).compareTo(activityFor(a));
+          return cmp != 0 ? cmp : a.name.toLowerCase().compareTo(b.name.toLowerCase());
+        case 'oldest_unpaid':
+          final aOwing = a.currentBalance > 0;
+          final bOwing = b.currentBalance > 0;
+          if (aOwing != bOwing) return aOwing ? -1 : 1;
+          if (aOwing) {
+            final cmp = activityFor(a).compareTo(activityFor(b));
+            if (cmp != 0) return cmp;
+          }
+          return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+        case 'name':
+          return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+        case 'highest_debt':
+        default:
+          final cmp = b.currentBalance.compareTo(a.currentBalance);
+          return cmp != 0 ? cmp : a.name.toLowerCase().compareTo(b.name.toLowerCase());
+      }
+    });
+    return sorted;
+  }
 
   @override
   State<CustomersScreen> createState() => _CustomersScreenState();
@@ -22,11 +58,13 @@ class CustomersScreen extends StatefulWidget {
 class _CustomersScreenState extends State<CustomersScreen> {
   List<Customer> _allCustomers = [];
   List<Customer> _filteredCustomers = [];
+  Map<int, DateTime> _lastActivity = {};
   bool _isLoading = true;
   String _language = 'en';
 
   final TextEditingController _searchController = TextEditingController();
-  String _selectedFilter = 'all'; // 'all', 'owing', 'settled'
+  String _selectedFilter = 'all'; // 'all', 'owing', 'settled', 'archived'
+  String _selectedSort = 'highest_debt'; // 'highest_debt', 'recent', 'oldest_unpaid', 'name'
 
   @override
   void initState() {
@@ -44,12 +82,18 @@ class _CustomersScreenState extends State<CustomersScreen> {
     if (lang != 'en' && lang != 'om' && lang != 'am') {
       lang = 'en';
     }
-    final customers = await DatabaseHelper.instance.getAllCustomers();
+    final results = await Future.wait([
+      DatabaseHelper.instance.getAllCustomers(includeArchived: true),
+      DatabaseHelper.instance.getCustomerLastActivityMap(),
+    ]);
+    final customers = results[0] as List<Customer>;
+    final lastActivity = results[1] as Map<int, DateTime>;
 
     if (!mounted) return;
     setState(() {
       _language = lang;
       _allCustomers = customers;
+      _lastActivity = lastActivity;
       _isLoading = false;
     });
     _applyFilterAndSearch();
@@ -70,10 +114,14 @@ class _CustomersScreenState extends State<CustomersScreen> {
     List<Customer> list = _allCustomers;
 
     // Apply Filter Tab
-    if (_selectedFilter == 'owing') {
-      list = list.where((c) => c.currentBalance > 0).toList();
+    if (_selectedFilter == 'archived') {
+      list = list.where((c) => c.isArchived).toList();
+    } else if (_selectedFilter == 'owing') {
+      list = list.where((c) => !c.isArchived && c.currentBalance > 0).toList();
     } else if (_selectedFilter == 'settled') {
-      list = list.where((c) => c.currentBalance <= 0).toList();
+      list = list.where((c) => !c.isArchived && c.currentBalance <= 0).toList();
+    } else {
+      list = list.where((c) => !c.isArchived).toList();
     }
 
     // Apply Search Query with Amharic Fidel Normalization
@@ -99,6 +147,8 @@ class _CustomersScreenState extends State<CustomersScreen> {
       }).toList();
     }
 
+    list = CustomersScreen.sortCustomers(list, _selectedSort, _lastActivity);
+
     setState(() {
       _filteredCustomers = list;
     });
@@ -112,6 +162,13 @@ class _CustomersScreenState extends State<CustomersScreen> {
         'filter_all': 'All',
         'filter_owing': 'Owing Only',
         'filter_settled': 'Settled (0)',
+        'filter_archived': 'Archived',
+        'sort_tooltip': 'Sort Customers',
+        'sort_highest_debt': 'Highest Debt',
+        'sort_recent': 'Recently Active',
+        'sort_oldest_unpaid': 'Oldest Unpaid',
+        'sort_name': 'Name (A–Z)',
+        'status_archived': 'Archived',
         'no_customers_found': 'No customers found',
         'add_customer_btn': 'Add Customer',
         'new_customer_title': 'Add New Customer',
@@ -137,6 +194,13 @@ class _CustomersScreenState extends State<CustomersScreen> {
         'filter_all': 'Hunda',
         'filter_owing': 'Kan Liqaa Qaban',
         'filter_settled': 'Kan Kaffalan (0)',
+        'filter_archived': 'Kuufame',
+        'sort_tooltip': 'Tartiiba Jijjiiri',
+        'sort_highest_debt': 'Liqii Guddaa',
+        'sort_recent': 'Sochii Dhihoo',
+        'sort_oldest_unpaid': 'Kan Ture (Hin Kaffalamne)',
+        'sort_name': 'Maqaa (A–Z)',
+        'status_archived': 'Kuufame',
         'no_customers_found': 'Maamilichi hin argamne',
         'add_customer_btn': 'Maamila Dabali',
         'new_customer_title': 'Maamila Haaraa Galchi',
@@ -162,6 +226,13 @@ class _CustomersScreenState extends State<CustomersScreen> {
         'filter_all': 'ሁሉም',
         'filter_owing': 'ባለዕዳዎች ብቻ',
         'filter_settled': 'የከፈሉ (0)',
+        'filter_archived': 'የተቀመጡ (Archived)',
+        'sort_tooltip': 'ደርድር',
+        'sort_highest_debt': 'ከፍተኛ ዕዳ',
+        'sort_recent': 'የቅርብ ጊዜ እንቅስቃሴ',
+        'sort_oldest_unpaid': 'ብዙ ጊዜ ያልተከፈለ',
+        'sort_name': 'በስም (A–Z)',
+        'status_archived': 'የተቀመጠ',
         'no_customers_found': 'ምንም ደንበኛ አልተገኘም',
         'add_customer_btn': 'ደንበኛ መዝግብ',
         'new_customer_title': 'አዲስ ደንበኛ መመዝገቢያ',
@@ -332,6 +403,20 @@ class _CustomersScreenState extends State<CustomersScreen> {
       appBar: AppBar(
         title: Text(_t('title')),
         actions: [
+          PopupMenuButton<String>(
+            icon: const Icon(Icons.sort_rounded, color: Colors.white),
+            tooltip: _t('sort_tooltip'),
+            onSelected: (value) {
+              setState(() => _selectedSort = value);
+              _applyFilterAndSearch();
+            },
+            itemBuilder: (context) => [
+              _buildSortMenuItem('highest_debt', _t('sort_highest_debt')),
+              _buildSortMenuItem('recent', _t('sort_recent')),
+              _buildSortMenuItem('oldest_unpaid', _t('sort_oldest_unpaid')),
+              _buildSortMenuItem('name', _t('sort_name')),
+            ],
+          ),
           TextButton.icon(
             style: TextButton.styleFrom(
               backgroundColor: Colors.white.withValues(alpha: 0.18),
@@ -391,6 +476,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
                       _buildFilterChip('all', _t('filter_all')),
                       _buildFilterChip('owing', _t('filter_owing')),
                       _buildFilterChip('settled', _t('filter_settled')),
+                      _buildFilterChip('archived', _t('filter_archived')),
                     ],
                   ),
                 ),
@@ -428,6 +514,30 @@ class _CustomersScreenState extends State<CustomersScreen> {
                 ),
               ],
             ),
+    );
+  }
+
+  PopupMenuItem<String> _buildSortMenuItem(String value, String label) {
+    final isSelected = _selectedSort == value;
+    return PopupMenuItem<String>(
+      value: value,
+      child: Row(
+        children: [
+          Icon(
+            isSelected ? Icons.check_rounded : Icons.sort_rounded,
+            size: 18,
+            color: isSelected ? AppTheme.primaryNavy : Colors.grey,
+          ),
+          const SizedBox(width: 8),
+          Text(
+            label,
+            style: TextStyle(
+              fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+              color: isSelected ? AppTheme.primaryNavy : Colors.black87,
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -524,10 +634,14 @@ class _CustomersScreenState extends State<CustomersScreen> {
               ),
             ),
             Text(
-              hasDebt ? _t('status_debt') : _t('status_settled'),
+              customer.isArchived
+                  ? _t('status_archived')
+                  : (hasDebt ? _t('status_debt') : _t('status_settled')),
               style: TextStyle(
                 fontSize: 11,
-                color: hasDebt ? AppTheme.accentRed : AppTheme.accentGreen,
+                color: customer.isArchived
+                    ? Colors.grey.shade600
+                    : (hasDebt ? AppTheme.accentRed : AppTheme.accentGreen),
                 fontWeight: FontWeight.w600,
               ),
             ),
