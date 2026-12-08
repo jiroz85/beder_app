@@ -221,6 +221,14 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
         'whatsapp_error': 'Could not open WhatsApp',
         'credit_label': 'Credit',
         'payment_label': 'Payment',
+        'reverse_tx': 'Reverse Entry',
+        'reverse_title': 'Reverse Transaction',
+        'reverse_confirm_msg': 'Record an offsetting correction for this entry? Nothing is deleted.',
+        'reverse_reason_hint': 'Reason (e.g. Wrong amount)',
+        'reverse_confirm_btn': 'Reverse',
+        'reverse_success': 'Correction recorded successfully',
+        'reversed_badge': 'Reversed',
+        'correction_badge': 'Correction',
         'currency': 'ETB',
       },
       'om': {
@@ -247,6 +255,14 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
         'whatsapp_error': 'WhatsApp banuun hin danda\'amne',
         'credit_label': 'Liqii',
         'payment_label': 'Kaffaltii',
+        'reverse_tx': 'Sirreessi / Deebisi',
+        'reverse_title': 'Sochii Sirreessi',
+        'reverse_confirm_msg': 'Dogoggora kana sirreessuuf galmee deebii uumuu? Seenaan hin haqamu.',
+        'reverse_reason_hint': 'Sababa (Fkn: Hamma dogoggoraa)',
+        'reverse_confirm_btn': 'Sirreessi',
+        'reverse_success': 'Sirreeffamni milkaa\'inaan galmaa\'eera',
+        'reversed_badge': 'Deebi\'eera',
+        'correction_badge': 'Sirreeffama',
         'currency': 'Qr',
       },
       'am': {
@@ -273,10 +289,75 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
         'whatsapp_error': 'WhatsApp መክፈት አልተቻለም',
         'credit_label': 'ብድር',
         'payment_label': 'ክፍያ',
+        'reverse_tx': 'አስተካክል / መልስ',
+        'reverse_title': 'እንቅስቃሴውን አስተካክል',
+        'reverse_confirm_msg': 'ይህን ስህተት ለማስተካከል ተቃራኒ መዝገብ ይጨምሩ? ታሪኩ አይጠፋም።',
+        'reverse_reason_hint': 'ምክንያት (ለምሳሌ፦ የቁጥር ስህተት)',
+        'reverse_confirm_btn': 'አስተካክል',
+        'reverse_success': 'ማስተካከያው በተሳካ ሁኔታ ተመዝግቧል',
+        'reversed_badge': 'ተመልሷል',
+        'correction_badge': 'ማስተካከያ',
         'currency': 'ብር',
       },
     };
     return dict[_language]?[key] ?? key;
+  }
+
+  void _showReverseDialog(TransactionRecord tx) {
+    final reasonCtrl = TextEditingController();
+    final messenger = ScaffoldMessenger.of(context);
+    final currency = _t('currency');
+    final prefix = tx.type == 'credit' ? '+' : '-';
+
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(_t('reverse_title')),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              '${_t('reverse_confirm_msg')}\n\n$prefix${tx.amount.toStringAsFixed(2)} $currency',
+              style: const TextStyle(fontSize: 13),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: reasonCtrl,
+              decoration: InputDecoration(
+                hintText: _t('reverse_reason_hint'),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(_t('cancel_btn')),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFD97706)),
+            onPressed: () async {
+              await DatabaseHelper.instance.reverseTransaction(
+                tx,
+                reason: reasonCtrl.text.trim(),
+              );
+              if (ctx.mounted) {
+                Navigator.pop(ctx);
+              }
+              await _loadData(silent: true);
+              messenger.showSnackBar(
+                SnackBar(
+                  content: Text(_t('reverse_success')),
+                  backgroundColor: AppTheme.accentGreen,
+                ),
+              );
+            },
+            child: Text(_t('reverse_confirm_btn')),
+          ),
+        ],
+      ),
+    );
   }
 
   void _confirmDelete() {
@@ -568,69 +649,130 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
                           ),
                         ),
                       )
-                    else
-                      ..._transactions.map((tx) {
-                        final isCredit = tx.type == 'credit';
-                        final color = isCredit ? AppTheme.accentRed : AppTheme.accentGreen;
-                        final prefix = isCredit ? '+' : '-';
-                        final displayDate = DateFormatter.formatDateSync(
-                          tx.createdAt,
-                          _useEthiopianCalendar,
-                          language: _language,
-                        );
+                    else ...[
+                      ...() {
+                        final reversedIds = _transactions
+                            .where((t) => t.reversedTxId != null)
+                            .map((t) => t.reversedTxId!)
+                            .toSet();
 
-                        return Container(
-                          margin: const EdgeInsets.only(bottom: 10),
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: AppTheme.cardBorder),
-                          ),
-                          child: Row(
-                            children: [
-                              CircleAvatar(
-                                radius: 18,
-                                backgroundColor: color.withValues(alpha: 0.12),
-                                child: Icon(
-                                  isCredit ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded,
-                                  color: color,
-                                  size: 18,
-                                ),
+                        return _transactions.map((tx) {
+                          final isCredit = tx.type == 'credit';
+                          final isReversal = tx.isReversal;
+                          final isAlreadyReversed = tx.id != null && reversedIds.contains(tx.id);
+                          final canReverse = !isReversal && !isAlreadyReversed && tx.id != null;
+                          final color = isReversal
+                              ? const Color(0xFFD97706)
+                              : (isCredit ? AppTheme.accentRed : AppTheme.accentGreen);
+                          final prefix = isCredit ? '+' : '-';
+                          final displayDate = DateFormatter.formatDateSync(
+                            tx.createdAt,
+                            _useEthiopianCalendar,
+                            language: _language,
+                          );
+
+                          return Container(
+                            margin: const EdgeInsets.only(bottom: 10),
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: isReversal ? Colors.amber.shade50 : Colors.white,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: isReversal ? Colors.amber.shade200 : AppTheme.cardBorder,
                               ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
+                            ),
+                            child: Row(
+                              children: [
+                                CircleAvatar(
+                                  radius: 18,
+                                  backgroundColor: color.withValues(alpha: 0.12),
+                                  child: Icon(
+                                    isReversal
+                                        ? Icons.replay_rounded
+                                        : (isCredit ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded),
+                                    color: color,
+                                    size: 18,
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        tx.note ?? (isCredit ? _t('credit_label') : '${_t('payment_label')} (${tx.paymentMethod.toUpperCase()})'),
+                                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Wrap(
+                                        spacing: 6,
+                                        runSpacing: 4,
+                                        crossAxisAlignment: WrapCrossAlignment.center,
+                                        children: [
+                                          Text(
+                                            displayDate,
+                                            style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
+                                          ),
+                                          if (isReversal)
+                                            _buildStatusTag(_t('correction_badge'), const Color(0xFFD97706)),
+                                          if (isAlreadyReversed)
+                                            _buildStatusTag(_t('reversed_badge'), Colors.grey.shade600),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.end,
                                   children: [
                                     Text(
-                                      tx.note ?? (isCredit ? _t('credit_label') : '${_t('payment_label')} (${tx.paymentMethod.toUpperCase()})'),
-                                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                                      '$prefix${tx.amount.toStringAsFixed(2)} $currency',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w900,
+                                        fontSize: 16,
+                                        color: isAlreadyReversed ? Colors.grey : color,
+                                        decoration: isAlreadyReversed ? TextDecoration.lineThrough : null,
+                                      ),
                                     ),
-                                    Text(
-                                      displayDate,
-                                      style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
-                                    ),
+                                    if (canReverse)
+                                      IconButton(
+                                        padding: EdgeInsets.zero,
+                                        constraints: const BoxConstraints(minWidth: 32, minHeight: 28),
+                                        tooltip: _t('reverse_tx'),
+                                        icon: const Icon(Icons.undo_rounded, size: 18, color: Colors.grey),
+                                        onPressed: () => _showReverseDialog(tx),
+                                      ),
                                   ],
                                 ),
-                              ),
-                              Text(
-                                '$prefix${tx.amount.toStringAsFixed(2)} $currency',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w900,
-                                  fontSize: 16,
-                                  color: color,
-                                ),
-                              ),
-                            ],
-                          ),
-                        );
-                      }),
+                              ],
+                            ),
+                          );
+                        });
+                      }(),
+                    ],
                     const SizedBox(height: 30),
                   ],
                 ),
               ),
             ),
+    );
+  }
+
+  Widget _buildStatusTag(String text, Color color) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: 10,
+          fontWeight: FontWeight.bold,
+          color: color,
+        ),
+      ),
     );
   }
 }

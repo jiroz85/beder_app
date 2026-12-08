@@ -575,7 +575,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
   // WIDGET: Transaction Item Card
   Widget _buildTransactionCard(TransactionRecord tx, String currency) {
     final isCredit = tx.type == 'credit';
-    final amountColor = isCredit ? AppTheme.accentRed : AppTheme.accentGreen;
+    final isReversal = tx.isReversal;
+    final amountColor = isReversal
+        ? const Color(0xFFD97706)
+        : (isCredit ? AppTheme.accentRed : AppTheme.accentGreen);
     final prefix = isCredit ? '+' : '-';
     final displayDate = DateFormatter.formatDateSync(
       tx.createdAt,
@@ -606,11 +609,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
         child: Row(
           children: [
             CircleAvatar(
-              backgroundColor: isCredit
-                  ? AppTheme.accentRed.withValues(alpha: 0.1)
-                  : AppTheme.accentGreen.withValues(alpha: 0.1),
+              backgroundColor: amountColor.withValues(alpha: 0.1),
               child: Icon(
-                isCredit ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded,
+                isReversal
+                    ? Icons.replay_rounded
+                    : (isCredit ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded),
                 color: amountColor,
                 size: 20,
               ),
