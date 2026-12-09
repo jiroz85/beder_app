@@ -14,13 +14,11 @@ void main() async {
   final prefs = await SharedPreferences.getInstance();
   final bool isOnboarded = prefs.getBool('is_onboarded') ?? false;
   final bool pinEnabled = prefs.getBool('pin_enabled') ?? false;
-  final String shopName = prefs.getString('shop_name') ?? 'የሱቅ ደብተር';
 
   runApp(
     BederApp(
       isOnboarded: isOnboarded,
       pinEnabled: pinEnabled,
-      shopName: shopName,
     ),
   );
 }
@@ -28,13 +26,11 @@ void main() async {
 class BederApp extends StatelessWidget {
   final bool isOnboarded;
   final bool pinEnabled;
-  final String shopName;
 
   const BederApp({
     super.key,
     required this.isOnboarded,
     this.pinEnabled = false,
-    required this.shopName,
   });
 
   @override

@@ -132,8 +132,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _saveShopDetails() async {
+    final shopName = _shopNameCtrl.text.trim();
+    if (shopName.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(_t('shop_name_required')), backgroundColor: AppTheme.accentRed),
+      );
+      return;
+    }
+
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('shop_name', _shopNameCtrl.text.trim());
+    await prefs.setString('shop_name', shopName);
     await prefs.setString('owner_name', _ownerNameCtrl.text.trim());
     if ((prefs.getString('owner_phone') ?? '').isEmpty && _telebirrCtrl.text.trim().isNotEmpty) {
       await prefs.setString('owner_phone', _telebirrCtrl.text.trim());
@@ -557,6 +565,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         'cbe_acc': 'CBE Account Number',
         'save_shop_btn': 'Save Shop Details',
         'saved_success': 'Settings saved successfully!',
+        'shop_name_required': 'Shop name cannot be empty',
         'lang_section': 'App Language',
         'calendar_section': 'Calendar System',
         'calendar_toggle': 'Use Ethiopian Calendar (E.C.)',
@@ -609,6 +618,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         'cbe_acc': 'Lakk Herrega Baankii CBE',
         'save_shop_btn': 'Oodeeffannoo Suuqi Galchi',
         'saved_success': 'Qindaa\'inni milkaa\'inaan ol-kaa\'ameera!',
+        'shop_name_required': 'Maqaan suuqi duwwaa ta\'uu hin danda\'u',
         'lang_section': 'Afaan Applikeshinii',
         'calendar_section': 'Sirna Dhaha',
         'calendar_toggle': 'Daha Itoophiyaa (E.C.) Fayyadami',
@@ -661,6 +671,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         'cbe_acc': 'የCBE ባንክ ሒሳብ ቁጥር',
         'save_shop_btn': 'የሱቅ መረጃውን መዝግብ',
         'saved_success': 'ማስተካከያው በተሳካ ሁኔታ ተመዝግቧል!',
+        'shop_name_required': 'የሱቅ ስም ባዶ መሆን አይችልም',
         'lang_section': 'የአፕሊኬሽኑ ቋንቋ',
         'calendar_section': 'የቀን መቁጠሪያ ስርዓት',
         'calendar_toggle': 'የኢትዮጵያ ቀን መቁጠሪያ (ዓ.ም) ተጠቀም',

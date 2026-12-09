@@ -87,7 +87,6 @@ void main() {
       await tester.pumpWidget(const BederApp(
         isOnboarded: false,
         pinEnabled: false,
-        shopName: 'Beder Debter',
       ));
       await tester.pumpAndSettle();
 
@@ -141,7 +140,6 @@ void main() {
       await tester.pumpWidget(const BederApp(
         isOnboarded: true,
         pinEnabled: true,
-        shopName: 'Abebe Kiosk',
       ));
       await tester.pumpAndSettle();
 
@@ -169,7 +167,6 @@ void main() {
       await tester.pumpWidget(const BederApp(
         isOnboarded: true,
         pinEnabled: true,
-        shopName: 'Suuqi Caalaa',
       ));
       await tester.pumpAndSettle();
       expect(find.text('Koodii PIN Nageenyaa Digit 4 Galchaa'), findsOneWidget);
@@ -186,7 +183,6 @@ void main() {
         key: ValueKey('am_pin'),
         isOnboarded: true,
         pinEnabled: true,
-        shopName: 'አበበ ሱቅ',
       ));
       await tester.pumpAndSettle();
       expect(find.text('ባለ 4-አሃዝ የደህንነት ፒን ያስገቡ'), findsOneWidget);
@@ -489,6 +485,12 @@ void main() {
       expect((await store.getHighRiskCustomers()).map((c) => c.id), [10]);
       await store.recordCustomerReminder(10);
       expect((await store.getCustomerById(10))?.lastRemindedAt, isNotNull);
+
+      // Restored IDs must advance ID counters so new records never collide
+      final newCustId = await store.addCustomer(name: 'Fresh Customer', initialDebt: 50);
+      final newTxns = await store.getCustomerTransactions(newCustId);
+      expect(newCustId, greaterThan(10));
+      expect(newTxns.first.id, greaterThan(20));
     });
   });
 }

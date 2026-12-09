@@ -361,7 +361,8 @@ class _CustomersScreenState extends State<CustomersScreen> {
 
                     final phone = phoneCtrl.text.trim().isEmpty ? null : phoneCtrl.text.trim();
                     final nickname = nicknameCtrl.text.trim().isEmpty ? null : nicknameCtrl.text.trim();
-                    final initialDebt = double.tryParse(debtCtrl.text.trim()) ?? 0.0;
+                    final parsedDebt = double.tryParse(debtCtrl.text.trim()) ?? 0.0;
+                    final initialDebt = parsedDebt < 0 ? 0.0 : parsedDebt;
 
                     await DatabaseHelper.instance.addCustomer(
                       name: name,

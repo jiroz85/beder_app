@@ -425,6 +425,19 @@ class WebLedgerStore {
     final payload = DatabaseHelper.parseBackupPayload(data);
     await _saveCustomers(payload.customers);
     await _saveTransactions(payload.transactions);
+
+    final maxCustomerId = payload.customers.fold<int>(
+      0,
+      (maxId, c) => (c.id != null && c.id! > maxId) ? c.id! : maxId,
+    );
+    final maxTxId = payload.transactions.fold<int>(
+      0,
+      (maxId, t) => (t.id != null && t.id! > maxId) ? t.id! : maxId,
+    );
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(_nextCustomerIdKey, maxCustomerId + 1);
+    await prefs.setInt(_nextTxIdKey, maxTxId + 1);
+
     return payload;
   }
 
