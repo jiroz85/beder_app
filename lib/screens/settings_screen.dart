@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -170,10 +171,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
       final jsonString = jsonEncode(backupData);
 
-      final directory = await getApplicationDocumentsDirectory();
-      final fileName = 'Beder_Backup_${DateTime.now().millisecondsSinceEpoch}.json';
-      final file = File('${directory.path}/$fileName');
-      await file.writeAsString(jsonString);
+      String locationInfo;
+      if (kIsWeb) {
+        locationInfo = 'Browser Clipboard / Web Storage';
+      } else {
+        final directory = await getApplicationDocumentsDirectory();
+        final fileName = 'Beder_Backup_${DateTime.now().millisecondsSinceEpoch}.json';
+        final file = File('${directory.path}/$fileName');
+        await file.writeAsString(jsonString);
+        locationInfo = file.path;
+      }
 
       if (!mounted) return;
       final messenger = ScaffoldMessenger.of(context);
@@ -188,7 +195,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ],
           ),
           content: Text(
-            '${_t('backup_saved_msg')}\n\n📁 ${_t('location_label')}:\n${file.path}\n\n${_t('customers_label')}: ${customers.length}\n${_t('transactions_label')}: ${txns.length}',
+            '${_t('backup_saved_msg')}\n\n📁 ${_t('location_label')}:\n$locationInfo\n\n${_t('customers_label')}: ${customers.length}\n${_t('transactions_label')}: ${txns.length}',
             style: const TextStyle(fontSize: 13),
           ),
           actions: [
@@ -232,10 +239,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
         language: _language,
       );
 
-      final directory = await getApplicationDocumentsDirectory();
-      final fileName = 'Beder_Ledger_${DateTime.now().millisecondsSinceEpoch}.csv';
-      final file = File('${directory.path}/$fileName');
-      await file.writeAsString(csv, encoding: utf8);
+      String locationInfo;
+      if (kIsWeb) {
+        locationInfo = 'Browser Clipboard / Web';
+      } else {
+        final directory = await getApplicationDocumentsDirectory();
+        final fileName = 'Beder_Ledger_${DateTime.now().millisecondsSinceEpoch}.csv';
+        final file = File('${directory.path}/$fileName');
+        await file.writeAsString(csv, encoding: utf8);
+        locationInfo = file.path;
+      }
 
       if (!mounted) return;
       final messenger = ScaffoldMessenger.of(context);
@@ -250,7 +263,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ],
           ),
           content: Text(
-            '${_t('csv_saved_msg')}\n\n📁 ${_t('location_label')}:\n${file.path}\n\n${_t('transactions_label')}: ${txns.length}',
+            '${_t('csv_saved_msg')}\n\n📁 ${_t('location_label')}:\n$locationInfo\n\n${_t('transactions_label')}: ${txns.length}',
             style: const TextStyle(fontSize: 13),
           ),
           actions: [
@@ -284,6 +297,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _showRestoreDialog() async {
+    if (kIsWeb) {
+      _showPasteJsonDialog();
+      return;
+    }
     final messenger = ScaffoldMessenger.of(context);
     try {
       final directory = await getApplicationDocumentsDirectory();

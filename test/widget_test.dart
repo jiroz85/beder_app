@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -14,6 +15,7 @@ import 'package:beder_app/services/amharic_normalizer.dart';
 import 'package:beder_app/services/database_helper.dart';
 import 'package:beder_app/services/date_formatter.dart';
 import 'package:beder_app/services/ethiopian_calendar.dart';
+import 'package:beder_app/services/web_ledger_store.dart';
 
 void main() {
   group('AmharicNormalizer', () {
@@ -100,6 +102,31 @@ void main() {
       await tester.tap(find.text('አማርኛ'));
       await tester.pump();
       expect(find.text('የሱቅ ደብተር'), findsOneWidget);
+    });
+
+    testWidgets('wrapInMobileFrame constrains wide viewports to mobile width', (WidgetTester tester) async {
+      await tester.binding.setSurfaceSize(const Size(1280, 900));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      Size? innerSize;
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: MediaQuery(
+            data: const MediaQueryData(size: Size(1280, 900)),
+            child: BederApp.wrapInMobileFrame(
+              Builder(
+                builder: (context) {
+                  innerSize = MediaQuery.of(context).size;
+                  return const SizedBox.expand();
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(innerSize, const Size(390, 812));
     });
 
     testWidgets('shows PinLockScreen when onboarded with PIN enabled', (WidgetTester tester) async {
@@ -351,6 +378,50 @@ void main() {
       expect(csv, contains('"አበበ ""ከበደ"""'));
       expect(csv, contains('"Oil, Sugar"'));
       expect(csv, contains('320.50'));
+    });
+
+    test('WebLedgerStore supports customers, credit, duplicate check, reversal, and archive', () async {
+      SharedPreferences.setMockInitialValues({});
+      final store = WebLedgerStore();
+
+      final custId = await store.addCustomer(
+        name: 'Abebe Kebede',
+        phone: '0911223344',
+        initialDebt: 100,
+      );
+      final txId = await store.recordCreditTransaction(
+        customerId: custId,
+        customerName: 'Abebe Kebede',
+        amount: 200,
+        note: 'Oil',
+      );
+      await store.recordPaymentTransaction(
+        customerId: custId,
+        customerName: 'Abebe Kebede',
+        amount: 50,
+        paymentMethod: 'telebirr',
+      );
+
+      final customer = await store.getCustomerById(custId);
+      expect(customer?.currentBalance, 250.0);
+
+      final dup = await store.findRecentDuplicatePayment(customerId: custId, amount: 50);
+      expect(dup, isNotNull);
+
+      final txns = await store.getCustomerTransactions(custId);
+      final oilTx = txns.firstWhere((t) => t.id == txId);
+      await store.reverseTransaction(oilTx, reason: 'Wrong entry');
+
+      final updatedCustomer = await store.getCustomerById(custId);
+      expect(updatedCustomer?.currentBalance, 50.0);
+
+      final summary = await store.getCustomerLedgerSummary(custId);
+      expect(summary.totalCredit, 100.0);
+      expect(summary.totalRepaid, 50.0);
+
+      await store.setCustomerArchived(custId, true);
+      expect((await store.getAllCustomers()).length, 0);
+      expect((await store.getAllCustomers(includeArchived: true)).length, 1);
     });
   });
 }

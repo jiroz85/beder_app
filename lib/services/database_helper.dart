@@ -1,7 +1,9 @@
+import 'package:flutter/foundation.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
 import '../models/customer.dart';
 import '../models/transaction_record.dart';
+import 'web_ledger_store.dart';
 
 /// Parsed & validated backup payload ready to restore into SQLite.
 class BackupPayload {
@@ -30,6 +32,7 @@ class CustomerLedgerSummary {
 class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._init();
   static Database? _database;
+  static final WebLedgerStore _webStore = WebLedgerStore();
 
   static const String _unreversedFilter =
       'reversed_tx_id IS NULL AND id NOT IN (SELECT reversed_tx_id FROM transactions WHERE reversed_tx_id IS NOT NULL)';
@@ -123,6 +126,7 @@ class DatabaseHelper {
 
   /// Consolidated high-performance query: loads all dashboard metrics in parallel
   Future<Map<String, dynamic>> getDashboardMetrics() async {
+    if (kIsWeb) return _webStore.getDashboardMetrics();
     final db = await instance.database;
     final todayStr = DateTime.now().toIso8601String().substring(0, 10);
 
@@ -150,6 +154,7 @@ class DatabaseHelper {
 
   /// Total unpaid credit across all customers
   Future<double> getTotalOutstandingDebt() async {
+    if (kIsWeb) return _webStore.getTotalOutstandingDebt();
     final db = await instance.database;
     final result = await db.rawQuery(
       'SELECT SUM(current_balance) as total FROM customers WHERE current_balance > 0',
@@ -160,6 +165,7 @@ class DatabaseHelper {
 
   /// Total repayments collected today (excluding reversed mistakes)
   Future<double> getTodayCollected() async {
+    if (kIsWeb) return _webStore.getTodayCollected();
     final db = await instance.database;
     final todayStr = DateTime.now().toIso8601String().substring(0, 10);
     final result = await db.rawQuery(
@@ -172,6 +178,7 @@ class DatabaseHelper {
 
   /// Total new credit given today (excluding reversed mistakes)
   Future<double> getTodayCreditGiven() async {
+    if (kIsWeb) return _webStore.getTodayCreditGiven();
     final db = await instance.database;
     final todayStr = DateTime.now().toIso8601String().substring(0, 10);
     final result = await db.rawQuery(
@@ -184,6 +191,7 @@ class DatabaseHelper {
 
   /// Count of active debtors (people who currently owe money)
   Future<int> getActiveDebtorsCount() async {
+    if (kIsWeb) return _webStore.getActiveDebtorsCount();
     final db = await instance.database;
     final result = await db.rawQuery(
       'SELECT COUNT(*) as count FROM customers WHERE current_balance > 0',
@@ -193,6 +201,7 @@ class DatabaseHelper {
 
   /// Total count of all recorded transactions
   Future<int> getTransactionCount() async {
+    if (kIsWeb) return _webStore.getTransactionCount();
     final db = await instance.database;
     final result = await db.rawQuery('SELECT COUNT(*) as count FROM transactions');
     return Sqflite.firstIntValue(result) ?? 0;
@@ -200,6 +209,7 @@ class DatabaseHelper {
 
   /// Get recent transactions for the dashboard feed
   Future<List<TransactionRecord>> getRecentTransactions({int limit = 10}) async {
+    if (kIsWeb) return _webStore.getRecentTransactions(limit: limit);
     final db = await instance.database;
     final result = await db.query(
       'transactions',
@@ -211,6 +221,7 @@ class DatabaseHelper {
 
   /// Get all transactions (used for full backups)
   Future<List<TransactionRecord>> getAllTransactions() async {
+    if (kIsWeb) return _webStore.getAllTransactions();
     final db = await instance.database;
     final result = await db.query(
       'transactions',
@@ -221,6 +232,7 @@ class DatabaseHelper {
 
   /// Get all customers (optionally excluding archived ones)
   Future<List<Customer>> getAllCustomers({bool includeArchived = false}) async {
+    if (kIsWeb) return _webStore.getAllCustomers(includeArchived: includeArchived);
     final db = await instance.database;
     final result = await db.query(
       'customers',
@@ -232,6 +244,7 @@ class DatabaseHelper {
 
   /// Map of customerId -> latest transaction timestamp for sorting.
   Future<Map<int, DateTime>> getCustomerLastActivityMap() async {
+    if (kIsWeb) return _webStore.getCustomerLastActivityMap();
     final db = await instance.database;
     final rows = await db.rawQuery(
       'SELECT customer_id, MAX(created_at) as last_tx FROM transactions GROUP BY customer_id',
@@ -249,6 +262,7 @@ class DatabaseHelper {
 
   /// Archive or restore a customer without deleting financial history.
   Future<void> setCustomerArchived(int customerId, bool archived) async {
+    if (kIsWeb) return _webStore.setCustomerArchived(customerId, archived);
     final db = await instance.database;
     await db.update(
       'customers',
@@ -260,6 +274,7 @@ class DatabaseHelper {
 
   /// Record the timestamp when a payment reminder was sent.
   Future<void> recordCustomerReminder(int customerId) async {
+    if (kIsWeb) return _webStore.recordCustomerReminder(customerId);
     final db = await instance.database;
     await db.update(
       'customers',
@@ -271,6 +286,7 @@ class DatabaseHelper {
 
   /// Total historical credit and total repayments for a customer (excluding reversed pairs).
   Future<CustomerLedgerSummary> getCustomerLedgerSummary(int customerId) async {
+    if (kIsWeb) return _webStore.getCustomerLedgerSummary(customerId);
     final db = await instance.database;
     final rows = await db.rawQuery(
       '''
@@ -291,6 +307,7 @@ class DatabaseHelper {
 
   /// Get high-risk customers (debts untouched for 30+ days)
   Future<List<Customer>> getHighRiskCustomers() async {
+    if (kIsWeb) return _webStore.getHighRiskCustomers();
     final db = await instance.database;
     final thirtyDaysAgo = DateTime.now().subtract(const Duration(days: 30)).toIso8601String();
 
@@ -318,6 +335,14 @@ class DatabaseHelper {
     String? nickname,
     double initialDebt = 0.0,
   }) async {
+    if (kIsWeb) {
+      return _webStore.addCustomer(
+        name: name,
+        phone: phone,
+        nickname: nickname,
+        initialDebt: initialDebt,
+      );
+    }
     final db = await instance.database;
     final now = DateTime.now();
 
@@ -349,6 +374,7 @@ class DatabaseHelper {
 
   /// Delete customer (and cascading transactions)
   Future<int> deleteCustomer(int id) async {
+    if (kIsWeb) return _webStore.deleteCustomer(id);
     final db = await instance.database;
     return await db.transaction((txn) async {
       await txn.delete('transactions', where: 'customer_id = ?', whereArgs: [id]);
@@ -363,6 +389,14 @@ class DatabaseHelper {
     required double amount,
     String? note,
   }) async {
+    if (kIsWeb) {
+      return _webStore.recordCreditTransaction(
+        customerId: customerId,
+        customerName: customerName,
+        amount: amount,
+        note: note,
+      );
+    }
     final db = await instance.database;
     final now = DateTime.now();
 
@@ -396,6 +430,15 @@ class DatabaseHelper {
     String? note,
     String paymentMethod = 'cash',
   }) async {
+    if (kIsWeb) {
+      return _webStore.recordPaymentTransaction(
+        customerId: customerId,
+        customerName: customerName,
+        amount: amount,
+        note: note,
+        paymentMethod: paymentMethod,
+      );
+    }
     final db = await instance.database;
     final now = DateTime.now();
 
@@ -427,6 +470,13 @@ class DatabaseHelper {
     required double amount,
     Duration window = const Duration(seconds: 60),
   }) async {
+    if (kIsWeb) {
+      return _webStore.findRecentDuplicatePayment(
+        customerId: customerId,
+        amount: amount,
+        window: window,
+      );
+    }
     final db = await instance.database;
     final cutoff = DateTime.now().subtract(window).toIso8601String();
     final rows = await db.query(
@@ -451,6 +501,7 @@ class DatabaseHelper {
     TransactionRecord original, {
     String? reason,
   }) async {
+    if (kIsWeb) return _webStore.reverseTransaction(original, reason: reason);
     if (original.id == null) {
       throw ArgumentError('Cannot reverse a transaction without an ID.');
     }
@@ -552,6 +603,7 @@ class DatabaseHelper {
 
   /// Atomically replaces the local ledger with a validated backup payload.
   Future<BackupPayload> restoreFromBackupMap(Map<String, dynamic> data) async {
+    if (kIsWeb) return _webStore.restoreFromBackupMap(data);
     final payload = parseBackupPayload(data);
     final db = await instance.database;
 
@@ -581,6 +633,7 @@ class DatabaseHelper {
 
   /// Delete all data for fresh reset
   Future<void> resetDatabase() async {
+    if (kIsWeb) return _webStore.resetDatabase();
     final db = await instance.database;
     await db.transaction((txn) async {
       await txn.delete('transactions');
@@ -590,6 +643,7 @@ class DatabaseHelper {
 
   /// Get all transactions for a specific customer
   Future<List<TransactionRecord>> getCustomerTransactions(int customerId) async {
+    if (kIsWeb) return _webStore.getCustomerTransactions(customerId);
     final db = await instance.database;
     final result = await db.query(
       'transactions',
@@ -602,6 +656,7 @@ class DatabaseHelper {
 
   /// Get fresh single customer data
   Future<Customer?> getCustomerById(int customerId) async {
+    if (kIsWeb) return _webStore.getCustomerById(customerId);
     final db = await instance.database;
     final result = await db.query(
       'customers',
