@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:beder_app/main.dart';
 import 'package:beder_app/models/customer.dart';
 import 'package:beder_app/models/transaction_record.dart';
+import 'package:beder_app/screens/customer_detail_screen.dart';
 import 'package:beder_app/screens/customers_screen.dart';
 import 'package:beder_app/screens/give_credit_screen.dart';
 import 'package:beder_app/screens/onboarding_screen.dart';
@@ -266,6 +267,55 @@ void main() {
         GiveCreditScreen.formatItemsNote(items),
         'Oil x2 (300), Sugar x1.50 (120)',
       );
+    });
+
+    test('builds formatted customer statement text with summary and transactions', () {
+      final customer = Customer(
+        id: 1,
+        name: 'Abebe Kebede',
+        phone: '0911223344',
+        currentBalance: 150,
+        createdAt: DateTime(2026, 12, 1),
+      );
+      const summary = CustomerLedgerSummary(totalCredit: 250, totalRepaid: 100);
+      final txns = [
+        TransactionRecord(
+          id: 1,
+          customerId: 1,
+          customerName: 'Abebe Kebede',
+          type: 'credit',
+          amount: 250,
+          note: 'Teff',
+          createdAt: DateTime(2026, 12, 1),
+        ),
+        TransactionRecord(
+          id: 2,
+          customerId: 1,
+          customerName: 'Abebe Kebede',
+          type: 'payment',
+          amount: 100,
+          createdAt: DateTime(2026, 12, 5),
+        ),
+      ];
+
+      final statement = CustomerDetailScreen.buildStatementText(
+        shopName: 'Bole Kiosk',
+        customer: customer,
+        summary: summary,
+        transactions: txns,
+        useEthiopianCalendar: false,
+        language: 'en',
+        telebirrAccount: '0911000000',
+      );
+
+      expect(statement, contains('Bole Kiosk — Customer Statement'));
+      expect(statement, contains('Abebe Kebede (0911223344)'));
+      expect(statement, contains('Total Credit: 250.00 ETB'));
+      expect(statement, contains('Total Repaid: 100.00 ETB'));
+      expect(statement, contains('Outstanding Balance: 150.00 ETB'));
+      expect(statement, contains('+250.00 ETB (Teff)'));
+      expect(statement, contains('-100.00 ETB'));
+      expect(statement, contains('Telebirr: 0911000000'));
     });
   });
 }

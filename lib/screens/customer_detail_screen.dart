@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../models/customer.dart';
@@ -20,6 +21,64 @@ class CustomerDetailScreen extends StatefulWidget {
   final Customer customer;
 
   const CustomerDetailScreen({super.key, required this.customer});
+
+  /// Builds a clean, shareable text ledger statement for dispute resolution.
+  static String buildStatementText({
+    required String shopName,
+    required Customer customer,
+    required CustomerLedgerSummary summary,
+    required List<TransactionRecord> transactions,
+    required bool useEthiopianCalendar,
+    required String language,
+    String telebirrAccount = '',
+    String cbeAccount = '',
+  }) {
+    final currency = language == 'am' ? 'ብር' : (language == 'om' ? 'Qr' : 'ETB');
+    final header = language == 'am'
+        ? 'የደንበኛ ሂሳብ መግለጫ'
+        : (language == 'om' ? 'Waraqaa Herregaa Maamilaa' : 'Customer Statement');
+    final totalCreditLabel = language == 'am'
+        ? 'ጠቅላላ ብድር'
+        : (language == 'om' ? 'Liqii Walii-galaa' : 'Total Credit');
+    final totalRepaidLabel = language == 'am'
+        ? 'ጠቅላላ የተከፈለ'
+        : (language == 'om' ? 'Kaffaltii Walii-galaa' : 'Total Repaid');
+    final balanceLabel = language == 'am'
+        ? 'ቀሪ ዕዳ'
+        : (language == 'om' ? 'Liqii Hafe' : 'Outstanding Balance');
+
+    final buffer = StringBuffer()
+      ..writeln('$shopName — $header')
+      ..writeln('${customer.name}${customer.phone != null && customer.phone!.isNotEmpty ? ' (${customer.phone})' : ''}')
+      ..writeln('--------------------')
+      ..writeln('$totalCreditLabel: ${summary.totalCredit.toStringAsFixed(2)} $currency')
+      ..writeln('$totalRepaidLabel: ${summary.totalRepaid.toStringAsFixed(2)} $currency')
+      ..writeln('$balanceLabel: ${customer.currentBalance.toStringAsFixed(2)} $currency');
+
+    if (transactions.isNotEmpty) {
+      buffer.writeln('--------------------');
+      for (final tx in transactions.take(25)) {
+        final sign = tx.type == 'credit' ? '+' : '-';
+        final dateStr = DateFormatter.formatShortDateSync(
+          tx.createdAt,
+          useEthiopianCalendar,
+          language: language,
+        );
+        final note = (tx.note != null && tx.note!.trim().isNotEmpty)
+            ? ' (${tx.note!.trim()})'
+            : '';
+        buffer.writeln('• $sign${tx.amount.toStringAsFixed(2)} $currency$note — $dateStr');
+      }
+    }
+
+    if (telebirrAccount.isNotEmpty || cbeAccount.isNotEmpty) {
+      buffer.writeln('--------------------');
+      if (telebirrAccount.isNotEmpty) buffer.writeln('Telebirr: $telebirrAccount');
+      if (cbeAccount.isNotEmpty) buffer.writeln('CBE: $cbeAccount');
+    }
+
+    return buffer.toString().trimRight();
+  }
 
   @override
   State<CustomerDetailScreen> createState() => _CustomerDetailScreenState();
@@ -111,14 +170,14 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
   }
 
   // Share to Telegram
-  Future<void> _shareToTelegram() async {
-    final message = _buildReminderMessage();
+  Future<void> _shareToTelegram([String? customText]) async {
+    final message = customText ?? _buildReminderMessage();
     final uri = Uri.parse('tg://msg?text=${Uri.encodeComponent(message)}');
 
     try {
       if (await canLaunchUrl(uri)) {
         final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
-        if (launched) {
+        if (launched && customText == null) {
           await _markReminderSent();
         }
       } else {
@@ -136,7 +195,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
   }
 
   // Share to WhatsApp
-  Future<void> _shareToWhatsApp() async {
+  Future<void> _shareToWhatsApp([String? customText]) async {
     if (_customer.phone == null || _customer.phone!.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(_t('no_phone_error')), backgroundColor: AppTheme.accentRed),
@@ -144,7 +203,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
       return;
     }
 
-    final message = _buildReminderMessage();
+    final message = customText ?? _buildReminderMessage();
     String phoneClean = _customer.phone!.replaceAll(RegExp(r'[\s\-\+]'), '');
     // Convert Ethiopian local 09.../07... numbers to 251... for wa.me links
     if (phoneClean.startsWith('0') && phoneClean.length == 10) {
@@ -155,7 +214,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
     try {
       if (await canLaunchUrl(uri)) {
         final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
-        if (launched) {
+        if (launched && customText == null) {
           await _markReminderSent();
         }
       } else {
@@ -170,6 +229,66 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
         SnackBar(content: Text('${_t('whatsapp_error')}: $e'), backgroundColor: AppTheme.accentRed),
       );
     }
+  }
+
+  void _showStatementDialog() {
+    final statement = CustomerDetailScreen.buildStatementText(
+      shopName: _shopName,
+      customer: _customer,
+      summary: _summary,
+      transactions: _transactions,
+      useEthiopianCalendar: _useEthiopianCalendar,
+      language: _language,
+      telebirrAccount: _telebirrAccount,
+      cbeAccount: _cbeAccount,
+    );
+    final messenger = ScaffoldMessenger.of(context);
+
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(_t('statement_title')),
+        content: SingleChildScrollView(
+          child: SelectableText(
+            statement,
+            style: const TextStyle(fontSize: 13, height: 1.45),
+          ),
+        ),
+        actions: [
+          TextButton.icon(
+            icon: const Icon(Icons.copy_rounded, size: 18),
+            label: Text(_t('copy_btn')),
+            onPressed: () async {
+              await Clipboard.setData(ClipboardData(text: statement));
+              if (ctx.mounted) Navigator.pop(ctx);
+              messenger.showSnackBar(
+                SnackBar(
+                  content: Text(_t('statement_copied')),
+                  backgroundColor: AppTheme.accentGreen,
+                ),
+              );
+            },
+          ),
+          TextButton.icon(
+            icon: const Icon(Icons.send_rounded, size: 18, color: Color(0xFF0088cc)),
+            label: const Text('Telegram'),
+            onPressed: () async {
+              Navigator.pop(ctx);
+              await _shareToTelegram(statement);
+            },
+          ),
+          if (_customer.phone != null && _customer.phone!.isNotEmpty)
+            TextButton.icon(
+              icon: const Icon(Icons.chat_rounded, size: 18, color: Color(0xFF25D366)),
+              label: const Text('WhatsApp'),
+              onPressed: () async {
+                Navigator.pop(ctx);
+                await _shareToWhatsApp(statement);
+              },
+            ),
+        ],
+      ),
+    );
   }
 
   Future<void> _markReminderSent() async {
@@ -269,6 +388,10 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
         'unarchive_customer': 'Restore Customer',
         'archived_success': 'Customer moved to archive',
         'unarchived_success': 'Customer restored from archive',
+        'share_statement': 'Share Statement',
+        'statement_title': 'Customer Statement',
+        'copy_btn': 'Copy',
+        'statement_copied': 'Statement copied to clipboard!',
         'currency': 'ETB',
       },
       'om': {
@@ -310,6 +433,10 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
         'unarchive_customer': 'Maamila Deebisi',
         'archived_success': 'Maamilichi gara kuusaatti darbeera',
         'unarchived_success': 'Maamilichi kuusaa irraa deebi\'eera',
+        'share_statement': 'Waraqaa Herregaa Qoodhi',
+        'statement_title': 'Waraqaa Herregaa Maamilaa',
+        'copy_btn': 'Koppii Godhi',
+        'statement_copied': 'Waraqaan herregaa koppii ta\'eera!',
         'currency': 'Qr',
       },
       'am': {
@@ -351,6 +478,10 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
         'unarchive_customer': 'ከማስቀመጫ መልስ',
         'archived_success': 'ደንበኛው ወደ ማስቀመጫ ተዛውሯል',
         'unarchived_success': 'ደንበኛው ከማስቀመጫ ተመልሷል',
+        'share_statement': 'መግለጫ አጋራ',
+        'statement_title': 'የደንበኛ ሂሳብ መግለጫ',
+        'copy_btn': 'ቅዳ',
+        'statement_copied': 'የሂሳብ መግለጫው ተቀድቷል!',
         'currency': 'ብር',
       },
     };
@@ -451,6 +582,11 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
       appBar: AppBar(
         title: Text(_customer.name),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.receipt_long_rounded),
+            tooltip: _t('share_statement'),
+            onPressed: _showStatementDialog,
+          ),
           IconButton(
             icon: Icon(
               _customer.isArchived ? Icons.unarchive_outlined : Icons.archive_outlined,
