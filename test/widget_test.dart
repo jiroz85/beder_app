@@ -5,6 +5,7 @@ import 'package:beder_app/main.dart';
 import 'package:beder_app/models/customer.dart';
 import 'package:beder_app/models/transaction_record.dart';
 import 'package:beder_app/screens/customers_screen.dart';
+import 'package:beder_app/screens/give_credit_screen.dart';
 import 'package:beder_app/screens/onboarding_screen.dart';
 import 'package:beder_app/screens/pin_lock_screen.dart';
 import 'package:beder_app/services/amharic_normalizer.dart';
@@ -252,6 +253,18 @@ void main() {
       expect(
         CustomersScreen.sortCustomers([c1, c2, c3], 'name', activity).map((c) => c.id),
         [2, 3, 1],
+      );
+    });
+
+    test('calculates itemized credit total and formatted note cleanly', () {
+      const items = [
+        CreditLineItem(name: 'Oil', quantity: 2, unitPrice: 150),
+        CreditLineItem(name: 'Sugar', quantity: 1.5, unitPrice: 80),
+      ];
+      expect(GiveCreditScreen.calculateItemsTotal(items), 420.0);
+      expect(
+        GiveCreditScreen.formatItemsNote(items),
+        'Oil x2 (300), Sugar x1.50 (120)',
       );
     });
   });

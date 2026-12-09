@@ -4,17 +4,48 @@ import '../models/customer.dart';
 import '../services/database_helper.dart';
 import '../theme/app_theme.dart';
 
+/// Lightweight line item used in itemized credit entry mode.
+class CreditLineItem {
+  final String name;
+  final double quantity;
+  final double unitPrice;
+
+  const CreditLineItem({
+    required this.name,
+    required this.quantity,
+    required this.unitPrice,
+  });
+
+  double get lineTotal => quantity * unitPrice;
+}
+
 /// PAGE 4: Give Credit Screen (Liqii Kennuu / ብድር መዝገቢያ)
 ///
 /// Features:
 /// 1. Fast customer selection with real-time balance indicator.
-/// 2. Quick amount adder buttons (+50, +100, +200, +500).
-/// 3. 1-tap quick item chips (Bread, Oil, Sugar, Soap, Coffee).
+/// 2. Quick Total mode with quick +/- math buttons (+50, +100, +200, +500, -10, -50).
+/// 3. Optional Itemized mode (item name, quantity, unit price -> auto-total).
 /// 4. Real-time projected balance calculation.
 class GiveCreditScreen extends StatefulWidget {
   final Customer? preselectedCustomer;
 
   const GiveCreditScreen({super.key, this.preselectedCustomer});
+
+  static double calculateItemsTotal(List<CreditLineItem> items) {
+    return items.fold(0.0, (sum, item) => sum + item.lineTotal);
+  }
+
+  static String formatItemsNote(List<CreditLineItem> items) {
+    return items.map((item) {
+      final qtyStr = item.quantity == item.quantity.roundToDouble()
+          ? item.quantity.toStringAsFixed(0)
+          : item.quantity.toStringAsFixed(2);
+      final totalStr = item.lineTotal == item.lineTotal.roundToDouble()
+          ? item.lineTotal.toStringAsFixed(0)
+          : item.lineTotal.toStringAsFixed(2);
+      return '${item.name} x$qtyStr ($totalStr)';
+    }).join(', ');
+  }
 
   @override
   State<GiveCreditScreen> createState() => _GiveCreditScreenState();
@@ -24,11 +55,17 @@ class _GiveCreditScreenState extends State<GiveCreditScreen> {
   List<Customer> _customers = [];
   Customer? _selectedCustomer;
   bool _isLoading = true;
+  bool _isSubmitting = false;
+  bool _isItemizedMode = false;
   String _language = 'en';
 
   final TextEditingController _amountController = TextEditingController();
   final TextEditingController _noteController = TextEditingController();
+  final TextEditingController _itemNameController = TextEditingController();
+  final TextEditingController _itemQtyController = TextEditingController(text: '1');
+  final TextEditingController _itemPriceController = TextEditingController();
 
+  final List<CreditLineItem> _items = [];
   double _amount = 0.0;
 
   @override
@@ -70,12 +107,43 @@ class _GiveCreditScreenState extends State<GiveCreditScreen> {
     });
   }
 
-  void _addQuickAmount(double value) {
+  void _adjustQuickAmount(double delta) {
     final current = double.tryParse(_amountController.text.trim()) ?? 0.0;
-    final updated = current + value;
-    _amountController.text = updated == updated.roundToDouble()
-        ? updated.toStringAsFixed(0)
-        : updated.toStringAsFixed(2);
+    final updated = (current + delta) < 0 ? 0.0 : (current + delta);
+    _amountController.text = updated == 0
+        ? ''
+        : (updated == updated.roundToDouble()
+            ? updated.toStringAsFixed(0)
+            : updated.toStringAsFixed(2));
+  }
+
+  void _addLineItem() {
+    final name = _itemNameController.text.trim();
+    final qty = double.tryParse(_itemQtyController.text.trim()) ?? 0.0;
+    final price = double.tryParse(_itemPriceController.text.trim()) ?? 0.0;
+
+    if (name.isEmpty || qty <= 0 || price <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(_t('invalid_item_err')),
+          backgroundColor: AppTheme.accentRed,
+        ),
+      );
+      return;
+    }
+
+    setState(() {
+      _items.add(CreditLineItem(name: name, quantity: qty, unitPrice: price));
+      _itemNameController.clear();
+      _itemQtyController.text = '1';
+      _itemPriceController.clear();
+    });
+  }
+
+  void _removeLineItem(int index) {
+    setState(() {
+      _items.removeAt(index);
+    });
   }
 
   void _addQuickItem(String item) {
@@ -139,6 +207,8 @@ class _GiveCreditScreenState extends State<GiveCreditScreen> {
   }
 
   Future<void> _submitCredit() async {
+    if (_isSubmitting) return;
+
     if (_selectedCustomer == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(_t('select_customer_err')), backgroundColor: AppTheme.accentRed),
@@ -146,31 +216,48 @@ class _GiveCreditScreenState extends State<GiveCreditScreen> {
       return;
     }
 
-    if (_amount <= 0) {
+    final double submitAmount =
+        _isItemizedMode ? GiveCreditScreen.calculateItemsTotal(_items) : _amount;
+    if (submitAmount <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(_t('enter_valid_amount_err')), backgroundColor: AppTheme.accentRed),
+        SnackBar(
+          content: Text(_isItemizedMode ? _t('add_item_err') : _t('enter_valid_amount_err')),
+          backgroundColor: AppTheme.accentRed,
+        ),
       );
       return;
     }
 
-    final note = _noteController.text.trim();
+    final manualNote = _noteController.text.trim();
+    final String? finalNote = _isItemizedMode
+        ? (manualNote.isEmpty
+            ? GiveCreditScreen.formatItemsNote(_items)
+            : '${GiveCreditScreen.formatItemsNote(_items)} • $manualNote')
+        : (manualNote.isEmpty ? null : manualNote);
 
-    await DatabaseHelper.instance.recordCreditTransaction(
-      customerId: _selectedCustomer!.id!,
-      customerName: _selectedCustomer!.name,
-      amount: _amount,
-      note: note.isEmpty ? null : note,
-    );
+    setState(() => _isSubmitting = true);
+    try {
+      await DatabaseHelper.instance.recordCreditTransaction(
+        customerId: _selectedCustomer!.id!,
+        customerName: _selectedCustomer!.name,
+        amount: submitAmount,
+        note: finalNote,
+      );
 
-    if (!mounted) return;
+      if (!mounted) return;
 
-    Navigator.pop(context, true); // Return true to trigger dashboard refresh
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('${_t('credit_saved_success')}: ${_selectedCustomer!.name} (+${_amount.toStringAsFixed(2)})'),
-        backgroundColor: AppTheme.accentGreen,
-      ),
-    );
+      Navigator.pop(context, true); // Return true to trigger dashboard refresh
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('${_t('credit_saved_success')}: ${_selectedCustomer!.name} (+${submitAmount.toStringAsFixed(2)})'),
+          backgroundColor: AppTheme.accentGreen,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isSubmitting = false);
+      }
+    }
   }
 
   String _t(String key) {
@@ -204,6 +291,14 @@ class _GiveCreditScreenState extends State<GiveCreditScreen> {
         'quick_add_phone_hint': 'Phone Number (Optional)',
         'cancel_btn': 'Cancel',
         'save_short_btn': 'Save',
+        'mode_quick': 'Quick Total',
+        'mode_items': 'Itemized List',
+        'item_name_hint': 'Item name (e.g. Oil)',
+        'qty_hint': 'Qty',
+        'price_hint': 'Unit price',
+        'add_item_btn': '+ Add Item',
+        'invalid_item_err': 'Enter item name, quantity, and unit price',
+        'add_item_err': 'Please add at least one item',
         'currency': 'ETB',
       },
       'om': {
@@ -235,6 +330,14 @@ class _GiveCreditScreenState extends State<GiveCreditScreen> {
         'quick_add_phone_hint': 'Lakk Bilbilaa (Dirqama Miti)',
         'cancel_btn': 'Dhiisi',
         'save_short_btn': 'Galchi',
+        'mode_quick': 'Ida\'ama Saffisaa',
+        'mode_items': 'Tarree Mi\'aa',
+        'item_name_hint': 'Maqaa mi\'aa (Fkn: Zayitii)',
+        'qty_hint': 'Baay\'ina',
+        'price_hint': 'Gatii tokkoo',
+        'add_item_btn': '+ Mi\'a Dabali',
+        'invalid_item_err': 'Maqaa mi\'aa, baay\'ina fi gatii sirrii galchaa',
+        'add_item_err': 'Mee yoo xiqqaate mi\'a tokko dabalaa',
         'currency': 'Qr',
       },
       'am': {
@@ -266,6 +369,14 @@ class _GiveCreditScreenState extends State<GiveCreditScreen> {
         'quick_add_phone_hint': 'ስልክ ቁጥር (አስገዳጅ አይደለም)',
         'cancel_btn': 'ተመለስ',
         'save_short_btn': 'መዝግብ',
+        'mode_quick': 'ፈጣን ድምር',
+        'mode_items': 'የእቃ ዝርዝር',
+        'item_name_hint': 'የእቃ ስም (ለምሳሌ፦ ዘይት)',
+        'qty_hint': 'ብዛት',
+        'price_hint': 'የአንዱ ዋጋ',
+        'add_item_btn': '+ እቃ ጨምር',
+        'invalid_item_err': 'እባክዎ የእቃ ስም፣ ብዛት እና ዋጋ ያስገቡ',
+        'add_item_err': 'እባክዎ ቢያንስ አንድ እቃ ይጨምሩ',
         'currency': 'ብር',
       },
     };
@@ -276,14 +387,19 @@ class _GiveCreditScreenState extends State<GiveCreditScreen> {
   void dispose() {
     _amountController.dispose();
     _noteController.dispose();
+    _itemNameController.dispose();
+    _itemQtyController.dispose();
+    _itemPriceController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final currency = _t('currency');
+    final effectiveAmount =
+        _isItemizedMode ? GiveCreditScreen.calculateItemsTotal(_items) : _amount;
     final prevBalance = _selectedCustomer?.currentBalance ?? 0.0;
-    final projectedTotal = prevBalance + _amount;
+    final projectedTotal = prevBalance + effectiveAmount;
 
     return Scaffold(
       appBar: AppBar(
@@ -385,48 +501,170 @@ class _GiveCreditScreenState extends State<GiveCreditScreen> {
                             ),
                           ),
                         ),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 16),
 
-                  // 2. AMOUNT INPUT FIELD
-                  Text(
-                    _t('amount_label'),
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-                  ),
-                  const SizedBox(height: 8),
-
-                  TextField(
-                    controller: _amountController,
-                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    style: const TextStyle(
-                      fontSize: 30,
-                      fontWeight: FontWeight.w900,
-                      color: AppTheme.accentRed,
-                    ),
-                    decoration: InputDecoration(
-                      prefixText: '$currency ',
-                      prefixStyle: const TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.grey,
-                      ),
-                      hintText: _t('amount_hint'),
-                      fillColor: Colors.white,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-
-                  // QUICK ADD BUTTONS (+50, +100, +200, +500)
+                  // ENTRY MODE SWITCH (Quick Total vs Itemized List)
                   Row(
                     children: [
-                      _buildQuickAddButton(50, currency),
+                      _buildModeTab(false, _t('mode_quick')),
                       const SizedBox(width: 8),
-                      _buildQuickAddButton(100, currency),
-                      const SizedBox(width: 8),
-                      _buildQuickAddButton(200, currency),
-                      const SizedBox(width: 8),
-                      _buildQuickAddButton(500, currency),
+                      _buildModeTab(true, _t('mode_items')),
                     ],
                   ),
+                  const SizedBox(height: 18),
+
+                  if (!_isItemizedMode) ...[
+                    // 2A. QUICK TOTAL AMOUNT INPUT
+                    Text(
+                      _t('amount_label'),
+                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                    ),
+                    const SizedBox(height: 8),
+
+                    TextField(
+                      controller: _amountController,
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      style: const TextStyle(
+                        fontSize: 30,
+                        fontWeight: FontWeight.w900,
+                        color: AppTheme.accentRed,
+                      ),
+                      decoration: InputDecoration(
+                        prefixText: '$currency ',
+                        prefixStyle: const TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.grey,
+                        ),
+                        hintText: _t('amount_hint'),
+                        fillColor: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+
+                    // QUICK ARITHMETIC BUTTONS (+50, +100, +200, +500, -10, -50)
+                    Row(
+                      children: [
+                        _buildQuickAdjustButton(50, '+50'),
+                        const SizedBox(width: 6),
+                        _buildQuickAdjustButton(100, '+100'),
+                        const SizedBox(width: 6),
+                        _buildQuickAdjustButton(200, '+200'),
+                        const SizedBox(width: 6),
+                        _buildQuickAdjustButton(500, '+500'),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        _buildQuickAdjustButton(-10, '-10'),
+                        const SizedBox(width: 8),
+                        _buildQuickAdjustButton(-50, '-50'),
+                      ],
+                    ),
+                  ] else ...[
+                    // 2B. ITEMIZED MULTI-ITEM ENTRY
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: AppTheme.cardBorder),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          TextField(
+                            controller: _itemNameController,
+                            decoration: InputDecoration(
+                              hintText: _t('item_name_hint'),
+                              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                            ),
+                            textInputAction: TextInputAction.next,
+                          ),
+                          const SizedBox(height: 10),
+                          Row(
+                            children: [
+                              Expanded(
+                                flex: 2,
+                                child: TextField(
+                                  controller: _itemQtyController,
+                                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                  decoration: InputDecoration(
+                                    hintText: _t('qty_hint'),
+                                    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                                  ),
+                                  textInputAction: TextInputAction.next,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                flex: 3,
+                                child: TextField(
+                                  controller: _itemPriceController,
+                                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                  decoration: InputDecoration(
+                                    hintText: _t('price_hint'),
+                                    prefixText: '$currency ',
+                                    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                                  ),
+                                  textInputAction: TextInputAction.done,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 10),
+                          OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              side: const BorderSide(color: AppTheme.accentRed),
+                              foregroundColor: AppTheme.accentRed,
+                              padding: const EdgeInsets.symmetric(vertical: 12),
+                            ),
+                            icon: const Icon(Icons.add_shopping_cart_rounded, size: 18),
+                            label: Text(_t('add_item_btn'), style: const TextStyle(fontWeight: FontWeight.bold)),
+                            onPressed: _addLineItem,
+                          ),
+                          if (_items.isNotEmpty) ...[
+                            const Divider(height: 20),
+                            ..._items.asMap().entries.map((entry) {
+                              final idx = entry.key;
+                              final item = entry.value;
+                              final qtyStr = item.quantity == item.quantity.roundToDouble()
+                                  ? item.quantity.toStringAsFixed(0)
+                                  : item.quantity.toStringAsFixed(2);
+                              return Padding(
+                                padding: const EdgeInsets.only(bottom: 6),
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        '${item.name} ($qtyStr × ${item.unitPrice.toStringAsFixed(0)})',
+                                        style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                                      ),
+                                    ),
+                                    Text(
+                                      '${item.lineTotal.toStringAsFixed(2)} $currency',
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        color: AppTheme.accentRed,
+                                        fontSize: 13,
+                                      ),
+                                    ),
+                                    IconButton(
+                                      icon: const Icon(Icons.close_rounded, size: 18, color: Colors.grey),
+                                      padding: EdgeInsets.zero,
+                                      constraints: const BoxConstraints(minWidth: 32, minHeight: 28),
+                                      onPressed: () => _removeLineItem(idx),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            }),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 24),
 
                   // 3. ITEM DESCRIPTION & QUICK CHIPS
@@ -492,7 +730,7 @@ class _GiveCreditScreenState extends State<GiveCreditScreen> {
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Text(_t('new_credit_amount'), style: const TextStyle(color: AppTheme.accentRed, fontWeight: FontWeight.bold)),
-                            Text('+${_amount.toStringAsFixed(2)} $currency', style: const TextStyle(color: AppTheme.accentRed, fontWeight: FontWeight.bold)),
+                            Text('+${effectiveAmount.toStringAsFixed(2)} $currency', style: const TextStyle(color: AppTheme.accentRed, fontWeight: FontWeight.bold)),
                           ],
                         ),
                         const Divider(height: 16),
@@ -520,7 +758,7 @@ class _GiveCreditScreenState extends State<GiveCreditScreen> {
                       backgroundColor: AppTheme.accentRed,
                       padding: const EdgeInsets.symmetric(vertical: 16),
                     ),
-                    onPressed: _submitCredit,
+                    onPressed: _isSubmitting ? null : _submitCredit,
                     child: Text(_t('save_btn')),
                   ),
                   const SizedBox(height: 20),
@@ -530,7 +768,36 @@ class _GiveCreditScreenState extends State<GiveCreditScreen> {
     );
   }
 
-  Widget _buildQuickAddButton(double value, String currency) {
+  Widget _buildModeTab(bool itemized, String label) {
+    final isSelected = _isItemizedMode == itemized;
+    return Expanded(
+      child: GestureDetector(
+        onTap: () => setState(() => _isItemizedMode = itemized),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          decoration: BoxDecoration(
+            color: isSelected ? AppTheme.accentRed : Colors.white,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: isSelected ? AppTheme.accentRed : AppTheme.cardBorder,
+              width: 1.5,
+            ),
+          ),
+          child: Text(
+            label,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontWeight: FontWeight.bold,
+              fontSize: 13,
+              color: isSelected ? Colors.white : Colors.black87,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildQuickAdjustButton(double delta, String label) {
     return Expanded(
       child: OutlinedButton(
         style: OutlinedButton.styleFrom(
@@ -539,12 +806,12 @@ class _GiveCreditScreenState extends State<GiveCreditScreen> {
           backgroundColor: Colors.white,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         ),
-        onPressed: () => _addQuickAmount(value),
+        onPressed: () => _adjustQuickAmount(delta),
         child: Text(
-          '+${value.toStringAsFixed(0)}',
-          style: const TextStyle(
+          label,
+          style: TextStyle(
             fontWeight: FontWeight.bold,
-            color: AppTheme.accentRed,
+            color: delta >= 0 ? AppTheme.accentRed : AppTheme.primaryNavy,
             fontSize: 13,
           ),
         ),
