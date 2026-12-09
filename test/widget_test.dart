@@ -9,6 +9,7 @@ import 'package:beder_app/screens/customers_screen.dart';
 import 'package:beder_app/screens/give_credit_screen.dart';
 import 'package:beder_app/screens/onboarding_screen.dart';
 import 'package:beder_app/screens/pin_lock_screen.dart';
+import 'package:beder_app/screens/settings_screen.dart';
 import 'package:beder_app/services/amharic_normalizer.dart';
 import 'package:beder_app/services/database_helper.dart';
 import 'package:beder_app/services/date_formatter.dart';
@@ -316,6 +317,31 @@ void main() {
       expect(statement, contains('+250.00 ETB (Teff)'));
       expect(statement, contains('-100.00 ETB'));
       expect(statement, contains('Telebirr: 0911000000'));
+    });
+
+    test('exports UTF-8 BOM CSV with escaped quotes, commas, and Amharic text', () {
+      final csv = SettingsScreen.buildTransactionsCsv(
+        transactions: [
+          TransactionRecord(
+            id: 5,
+            customerId: 1,
+            customerName: 'አበበ "ከበደ"',
+            type: 'credit',
+            amount: 320.5,
+            note: 'Oil, Sugar',
+            paymentMethod: 'cash',
+            createdAt: DateTime(2026, 12, 9),
+          ),
+        ],
+        useEthiopianCalendar: false,
+        language: 'en',
+      );
+
+      expect(csv.startsWith('\uFEFFDate,Customer Name,Type,Amount'), isTrue);
+      expect(csv, contains('"Dec 9, 2026"'));
+      expect(csv, contains('"አበበ ""ከበደ"""'));
+      expect(csv, contains('"Oil, Sugar"'));
+      expect(csv, contains('320.50'));
     });
   });
 }

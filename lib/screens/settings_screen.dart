@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:path_provider/path_provider.dart';
 import '../models/customer.dart';
+import '../models/transaction_record.dart';
 import '../services/database_helper.dart';
 import '../services/date_formatter.dart';
 import '../theme/app_theme.dart';
@@ -20,6 +21,47 @@ import 'onboarding_screen.dart';
 /// 5. Database Health & Stats.
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
+
+  static String _escapeCsv(String value) {
+    final escaped = value.replaceAll('"', '""');
+    if (escaped.contains(',') ||
+        escaped.contains('"') ||
+        escaped.contains('\n') ||
+        escaped.contains('\r')) {
+      return '"$escaped"';
+    }
+    return escaped;
+  }
+
+  /// Builds a UTF-8 BOM CSV string of all ledger transactions for Excel/Sheets.
+  static String buildTransactionsCsv({
+    required List<TransactionRecord> transactions,
+    required bool useEthiopianCalendar,
+    required String language,
+  }) {
+    final buffer = StringBuffer('\uFEFF')
+      ..writeln('Date,Customer Name,Type,Amount,Payment Method,Note,Reversal Of ID');
+
+    for (final tx in transactions) {
+      final dateStr = DateFormatter.formatShortDateSync(
+        tx.createdAt,
+        useEthiopianCalendar,
+        language: language,
+      );
+      final row = [
+        _escapeCsv(dateStr),
+        _escapeCsv(tx.customerName),
+        _escapeCsv(tx.type),
+        tx.amount.toStringAsFixed(2),
+        _escapeCsv(tx.paymentMethod),
+        _escapeCsv(tx.note ?? ''),
+        tx.reversedTxId?.toString() ?? '',
+      ].join(',');
+      buffer.writeln(row);
+    }
+
+    return buffer.toString();
+  }
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -161,6 +203,66 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 messenger.showSnackBar(
                   SnackBar(
                     content: Text(_t('backup_copied')),
+                    backgroundColor: AppTheme.accentGreen,
+                  ),
+                );
+              },
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(_t('ok_btn')),
+            ),
+          ],
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('${_t('backup_error')}: $e'), backgroundColor: AppTheme.accentRed),
+      );
+    }
+  }
+
+  Future<void> _exportCsvFile() async {
+    try {
+      final txns = await DatabaseHelper.instance.getAllTransactions();
+      final csv = SettingsScreen.buildTransactionsCsv(
+        transactions: txns,
+        useEthiopianCalendar: _useEthiopianCalendar,
+        language: _language,
+      );
+
+      final directory = await getApplicationDocumentsDirectory();
+      final fileName = 'Beder_Ledger_${DateTime.now().millisecondsSinceEpoch}.csv';
+      final file = File('${directory.path}/$fileName');
+      await file.writeAsString(csv, encoding: utf8);
+
+      if (!mounted) return;
+      final messenger = ScaffoldMessenger.of(context);
+      showDialog(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Row(
+            children: [
+              const Icon(Icons.table_chart_rounded, color: AppTheme.primaryBlue),
+              const SizedBox(width: 8),
+              Flexible(child: Text(_t('csv_created'))),
+            ],
+          ),
+          content: Text(
+            '${_t('csv_saved_msg')}\n\n📁 ${_t('location_label')}:\n${file.path}\n\n${_t('transactions_label')}: ${txns.length}',
+            style: const TextStyle(fontSize: 13),
+          ),
+          actions: [
+            TextButton.icon(
+              icon: const Icon(Icons.copy_rounded, size: 18),
+              label: Text(_t('copy_csv_btn')),
+              onPressed: () async {
+                await Clipboard.setData(ClipboardData(text: csv));
+                if (ctx.mounted) Navigator.pop(ctx);
+                messenger.showSnackBar(
+                  SnackBar(
+                    content: Text(_t('csv_copied')),
                     backgroundColor: AppTheme.accentGreen,
                   ),
                 );
@@ -469,6 +571,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
         'restore_invalid': 'Invalid backup file or JSON format.',
         'restore_error': 'Restore error',
         'backup_error': 'Backup error',
+        'export_csv_btn': 'Export CSV (Excel)',
+        'csv_created': 'CSV Exported',
+        'csv_saved_msg': 'Your ledger CSV file is saved:',
+        'copy_csv_btn': 'Copy CSV',
+        'csv_copied': 'CSV copied to clipboard!',
         'db_stats': 'Database Status: 100% Offline & Healthy',
         'reset_data': 'Reset App & Clear Data',
         'reset_confirm': 'Are you sure you want to reset all shop data?',
@@ -516,6 +623,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
         'restore_invalid': 'Faayilli ykn barreeffamni JSON sirrii miti.',
         'restore_error': 'Dogoggora deebisuu',
         'backup_error': 'Dogoggora ol-kaa\'uu',
+        'export_csv_btn': 'CSV (Excel) Baasi',
+        'csv_created': 'Faayilli CSV Qophaa\'eera',
+        'csv_saved_msg': 'Faayilli CSV bilbila irratti ol-kaa\'ameera:',
+        'copy_csv_btn': 'CSV Koppii Godhi',
+        'csv_copied': 'CSV gara clipboard koppii ta\'eera!',
         'db_stats': 'Haala Kuusaa: 100% Of-danda\'aa fi Fayyaa',
         'reset_data': 'Applikeshinii Qulqulleessi',
         'reset_confirm': 'Herrega hunda haquu barbaadduu?',
@@ -563,6 +675,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
         'restore_invalid': 'ትክክለኛ የምትክ ፋይል ወይም JSON አይደለም።',
         'restore_error': 'የመመለስ ስህተት',
         'backup_error': 'የምትክ ስህተት',
+        'export_csv_btn': 'CSV (Excel) አውጣ',
+        'csv_created': 'የCSV ፋይል ተዘጋጅቷል',
+        'csv_saved_msg': 'የሂሳብ መዝገብዎ CSV ፋይል ተቀምጧል፦',
+        'copy_csv_btn': 'CSV ቅዳ',
+        'csv_copied': 'የCSV መረጃ ተቀድቷል!',
         'db_stats': 'የዳታቤዝ ሁኔታ: 100% ከመስመር ውጭ እና ጤናማ',
         'reset_data': 'ሙሉ መረጃውን አጽዳ',
         'reset_confirm': 'ሁሉንም መረጃዎች መሰረዝ ይፈልጋሉ?',
@@ -787,6 +904,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             style: const TextStyle(fontWeight: FontWeight.bold, color: AppTheme.accentGreen),
                           ),
                           onPressed: _showRestoreDialog,
+                        ),
+                        const SizedBox(height: 10),
+                        OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            side: const BorderSide(color: AppTheme.primaryBlue, width: 1.5),
+                          ),
+                          icon: const Icon(Icons.table_chart_rounded, color: AppTheme.primaryBlue),
+                          label: Text(
+                            _t('export_csv_btn'),
+                            style: const TextStyle(fontWeight: FontWeight.bold, color: AppTheme.primaryBlue),
+                          ),
+                          onPressed: _exportCsvFile,
                         ),
                       ],
                     ),
