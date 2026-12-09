@@ -156,6 +156,41 @@ void main() {
       await tester.pump();
       expect(find.text('Incorrect PIN. Please try again.'), findsOneWidget);
     });
+
+    testWidgets('PinLockScreen renders Afaan Oromo and Amharic prompts', (WidgetTester tester) async {
+      SharedPreferences.setMockInitialValues({
+        'is_onboarded': true,
+        'pin_enabled': true,
+        'pin_code': '4321',
+        'shop_name': 'Suuqi Caalaa',
+        'language': 'om',
+      });
+
+      await tester.pumpWidget(const BederApp(
+        isOnboarded: true,
+        pinEnabled: true,
+        shopName: 'Suuqi Caalaa',
+      ));
+      await tester.pumpAndSettle();
+      expect(find.text('Koodii PIN Nageenyaa Digit 4 Galchaa'), findsOneWidget);
+
+      SharedPreferences.setMockInitialValues({
+        'is_onboarded': true,
+        'pin_enabled': true,
+        'pin_code': '4321',
+        'shop_name': 'አበበ ሱቅ',
+        'language': 'am',
+      });
+
+      await tester.pumpWidget(const BederApp(
+        key: ValueKey('am_pin'),
+        isOnboarded: true,
+        pinEnabled: true,
+        shopName: 'አበበ ሱቅ',
+      ));
+      await tester.pumpAndSettle();
+      expect(find.text('ባለ 4-አሃዝ የደህንነት ፒን ያስገቡ'), findsOneWidget);
+    });
   });
 
   group('Backup & TransactionRecord serialization', () {
@@ -422,6 +457,38 @@ void main() {
       await store.setCustomerArchived(custId, true);
       expect((await store.getAllCustomers()).length, 0);
       expect((await store.getAllCustomers(includeArchived: true)).length, 1);
+
+      // Reversed transaction pair must be excluded from dashboard today totals
+      final metrics = await store.getDashboardMetrics();
+      expect(metrics['totalDebt'], 50.0);
+      expect(metrics['todayCredit'], 100.0);
+      expect(metrics['todayCollected'], 50.0);
+
+      // Backup restore replaces local state cleanly and reminder updates timestamp
+      await store.restoreFromBackupMap({
+        'version': '2.0',
+        'customers': [
+          {
+            'id': 10,
+            'name': 'Overdue Debtor',
+            'current_balance': 400.0,
+            'created_at': '2026-09-01T10:00:00.000',
+          },
+        ],
+        'transactions': [
+          {
+            'id': 20,
+            'customer_id': 10,
+            'customer_name': 'Overdue Debtor',
+            'type': 'credit',
+            'amount': 400.0,
+            'created_at': '2026-09-01T10:00:00.000',
+          },
+        ],
+      });
+      expect((await store.getHighRiskCustomers()).map((c) => c.id), [10]);
+      await store.recordCustomerReminder(10);
+      expect((await store.getCustomerById(10))?.lastRemindedAt, isNotNull);
     });
   });
 }
