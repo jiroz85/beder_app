@@ -91,6 +91,15 @@ void main() {
 
       expect(find.byType(OnboardingScreen), findsOneWidget);
       expect(find.text('Beder Debter'), findsOneWidget);
+
+      // Switching to Afaan Oromo and Amharic updates onboarding labels immediately
+      await tester.tap(find.text('Oromoo'));
+      await tester.pump();
+      expect(find.text('Suuqi Debter'), findsOneWidget);
+
+      await tester.tap(find.text('አማርኛ'));
+      await tester.pump();
+      expect(find.text('የሱቅ ደብተር'), findsOneWidget);
     });
 
     testWidgets('shows PinLockScreen when onboarded with PIN enabled', (WidgetTester tester) async {
